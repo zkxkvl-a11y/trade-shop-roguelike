@@ -88,6 +88,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
  await legacyPage.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},legacy);
  await legacyPage.reload();await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
+ await legacyPage.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===3,{},{timeout:15000}).catch(async e=>{console.error('Legacy startup errors',legacyErrors);await legacyPage.screenshot({path:'build/screenshots/07-legacy-failure.png'});throw e});
  const migrated=await legacyPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  assert.equal(migrated.schema_version,3);assert.equal(migrated.run.ledger.partial,true);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule'])assert.deepEqual(migrated.run[key],legacy.run[key],'legacy field '+key);
@@ -107,6 +108,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  await mg.goto(baseUrl);await mgReady();
  await mg.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},oldV2);
  await mg.reload();await mgReady();
+ await mg.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===3,{},{timeout:15000}).catch(async e=>{console.error('Management startup errors',mgErrors);await mg.screenshot({path:'build/screenshots/08-v2-failure.png'});throw e});
  const v3=await mgSaved();assert.equal(v3.schema_version,3);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger'])assert.deepEqual(v3.run[key],oldV2.run[key],'v2 preserved '+key);
  assert.deepEqual(await mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV2,'original v2 backup');
