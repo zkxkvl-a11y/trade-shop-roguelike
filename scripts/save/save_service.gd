@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":1,"game_version":"0.1.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false}}
+	return {"schema_version":2,"game_version":"0.2.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -26,7 +26,10 @@ func load_data() -> Dictionary:
 		return blank()
 	if raw.is_empty(): return blank()
 	var parsed = decode(raw)
-	if validate(parsed).is_empty(): return parsed
+	if validate(parsed).is_empty():
+		var original = JSON.parse_string(raw)
+		if original is Dictionary and original.get("schema_version",0)==1: save_data(parsed)
+		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
 		recovery_notice = "저장 오류가 있어 최근 정상 백업을 불러왔어요."
@@ -62,7 +65,10 @@ func save_data(data: Dictionary) -> bool:
 	return true
 
 static func decode(raw: String) -> Variant:
-	return normalize(JSON.parse_string(raw))
+	var parsed = normalize(JSON.parse_string(raw))
+	if parsed is Dictionary and parsed.get("schema_version",0)==1 and _validate_base(parsed,1).is_empty():
+		return migrate_v1(parsed)
+	return parsed
 
 static func normalize(value: Variant) -> Variant:
 	if value is float and is_finite(value) and value == floor(value): return int(value)
@@ -79,10 +85,10 @@ static func normalize(value: Variant) -> Variant:
 static func integral(value: Variant, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and value >= low and value <= high
 
-static func validate(data: Variant) -> String:
+static func _validate_base(data: Variant, expected_schema: int = 2) -> String:
 	ShopCatalog.initialize()
 	if not data is Dictionary: return "파일 형식"
-	if data.get("schema_version", 0) != 1: return "지원하지 않는 저장 버전"
+	if data.get("schema_version", 0) != expected_schema: return "지원하지 않는 저장 버전"
 	if not data.get("game_version", null) is String: return "게임 버전"
 	if not data.get("run", null) is Dictionary or not data.get("profile", null) is Dictionary or not data.get("settings", null) is Dictionary: return "필수 영역 누락"
 	var profile: Dictionary = data.profile
@@ -158,4 +164,43 @@ static func valid_result(record: Variant) -> bool:
 		if not integral(record.stats.get(key,-1),0,1000000000): return false
 	for id in record.inventory:
 		if not ShopCatalog.items.has(id) or not integral(record.inventory[id],1,3): return false
+	return true
+
+
+static func migrate_v1(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=2; data.game_version="0.2.0"
+	data.settings.sell_hint_seen=true; data.settings.buy_hint_seen=true
+	if not data.run.is_empty():
+		data.run.ledger=ShopLedger.blank(true,int(data.run.action_seq))
+		data.run.day_ledger=ShopLedger.blank(true,int(data.run.action_seq))
+		if not data.run.day_summary.is_empty(): data.run.day_summary.ledger=ShopLedger.blank(true)
+		if not data.run.result.is_empty(): data.run.result.ledger=ShopLedger.blank(true)
+	for record in data.profile.records: record.ledger=ShopLedger.blank(true)
+	return data
+
+static func validate(data: Variant) -> String:
+	var base: String=_validate_base(data)
+	if not base.is_empty(): return base
+	for key in ["sell_hint_seen","buy_hint_seen"]:
+		if not data.settings.get(key,null) is bool: return "안내 설정"
+	if not data.run.is_empty():
+		for key in ["ledger","day_ledger"]:
+			if not valid_ledger(data.run.get(key,null)): return "거래 집계 " + key
+		if data.run.phase=="DAY_END" and not valid_ledger(data.run.day_summary.get("ledger",null)): return "일일 상세 집계"
+		if data.run.phase=="RESULT" and not valid_ledger(data.run.result.get("ledger",null)): return "최종 상세 집계"
+	for record in data.profile.records:
+		if not valid_ledger(record.get("ledger",null)): return "과거 상세 집계"
+	return ""
+
+static func valid_ledger(ledger: Variant) -> bool:
+	if not ledger is Dictionary or not ledger.get("partial",null) is bool: return false
+	if not integral(ledger.get("from_seq",-1),0,1000000000): return false
+	if not ledger.get("receipts",null) is Dictionary or not ledger.get("counts",null) is Dictionary or not ledger.get("best",null) is Dictionary: return false
+	if ledger.receipts.size()!=ledger.counts.size(): return false
+	for id in ledger.receipts:
+		if not ShopCatalog.items.has(id) or not integral(ledger.receipts[id],1,1000000000) or not integral(ledger.counts.get(id,0),1,50): return false
+	if ledger.receipts.is_empty(): return ledger.best.is_empty()
+	if not ShopCatalog.items.has(ledger.best.get("id","")) or not ledger.receipts.has(ledger.best.id): return false
+	if not integral(ledger.best.get("amount",0),1,int(ledger.receipts[ledger.best.id])) or not ledger.best.get("taste",null) is String: return false
 	return true

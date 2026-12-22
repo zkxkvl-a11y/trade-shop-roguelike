@@ -62,6 +62,7 @@ func choose_support(id: String, seq: int) -> bool:
 func _begin_day() -> void:
 	data.run.schedule = ShopCustomerSchedule.create(rng)
 	data.run.customer_index = 0
+	data.run.day_ledger = ShopLedger.blank(false,int(data.run.action_seq))
 	data.run.day_baseline = data.run.stats.duplicate(true)
 	data.run.day_baseline.cash = data.run.cash
 	_enter_customer()
@@ -77,10 +78,14 @@ func _enter_customer() -> void:
 func sell(id: String, seq: int) -> bool:
 	if not _allowed(seq,["SELL"]) or not id in data.run.sale_offers or not data.run.inventory.has(id): return false
 	_random_restore()
+	var before: Dictionary = data.run.duplicate(true)
 	var quote: Dictionary = ShopPrices.sale(data.run,id,customer())
 	data.run.cash += quote.total
 	data.run.stats.sales += quote.price
 	data.run.stats.bonuses += quote.bonus
+	var new_best: bool = ShopLedger.record(data.run.ledger,id,quote)
+	ShopLedger.record(data.run.day_ledger,id,quote)
+	data.settings.sell_hint_seen = true
 	data.run.next_bonus = 0
 	if quote.perfect:
 		data.run.stats.perfect += 1
@@ -88,7 +93,7 @@ func sell(id: String, seq: int) -> bool:
 	data.run.next_bonus = int(ShopCatalog.item(id).effects.get("next_bonus",0))
 	if ShopCatalog.item(id).consumable: ShopRunState.remove_copy(data.run,id)
 	data.run.last_sale = {"id":id,"total":quote.total,"taste":quote.taste,"perfect":quote.perfect}
-	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon}
+	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
 	data.run.phase = "BUY"
 	data.run.buy_offers = ShopOffers.buy(data.run,rng)
 	_commit(); return true
@@ -102,17 +107,24 @@ func buy(id: String, seq: int, replacement: String = "") -> bool:
 	if full and (replacement.is_empty() or not ShopRunState.removable(data.run,replacement)): return false
 	if not full and not replacement.is_empty(): return false
 	# No mutation until ownership, price, replacement and the action sequence all pass.
+	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	if full: ShopRunState.remove_copy(data.run,replacement)
 	ShopRunState.add_copy(data.run,id)
 	data.run.cash -= price; data.run.stats.buys += price
 	discover(id)
-	last_feedback = {"text":"%s 입고" % ShopCatalog.item(id).name,"kind":"tap"}
-	_end_customer(); _commit(); return true
+	data.settings.buy_hint_seen=true
+	_end_customer()
+	last_feedback = {"text":"%s 입고 −%dG" % [ShopCatalog.item(id).name,price],"kind":"tap","item":id,"events":feedback_events(before,data.run)}
+	_commit(); return true
 
 func skip_buy(seq: int) -> bool:
 	if not _allowed(seq,["BUY"]): return false
-	_random_restore(); _end_customer(); _commit(); return true
+	var before: Dictionary=data.run.duplicate(true)
+	data.settings.buy_hint_seen=true
+	_random_restore(); _end_customer()
+	last_feedback={"text":"영업 마감" if data.run.phase in ["DAY_END","RESULT"] else "다음 손님","kind":"tap","events":feedback_events(before,data.run)}
+	_commit(); return true
 
 func reroll(seq: int) -> bool:
 	if not _allowed(seq,["SELL","BUY"]): return false
@@ -133,6 +145,7 @@ func _end_customer() -> void:
 		data.run.cash += bonus; data.run.stats.bonuses += bonus
 		data.run.day_summary = {"cash":data.run.cash,"day_bonus":bonus,"change":int(data.run.cash)-int(data.run.day_baseline.cash)}
 		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
+		data.run.day_summary.ledger = data.run.day_ledger.duplicate(true)
 		data.run.phase = "DAY_END"
 		last_feedback = {"text":"%d일차 영업 마감" % int(data.run.day),"kind":"day"}
 		if int(data.run.day) == int(ShopCatalog.balance.days): _finish(false)
@@ -168,7 +181,7 @@ func abandon(seq: int) -> bool:
 
 func _finish(abandoned: bool) -> void:
 	data.run.phase = "RESULT"; data.run.abandoned = abandoned
-	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day)}
+	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true)}
 	var found: bool = false
 	for record in data.profile.records:
 		if record.id == data.run.id: found = true
@@ -190,3 +203,15 @@ func import_backup(raw: String) -> String:
 	if persist_enabled and not saver.save_data(parsed): return saver.last_error
 	data = parsed
 	changed.emit(); return ""
+
+
+func feedback_events(before: Dictionary, after: Dictionary) -> Array:
+	var events: Array=[]
+	var current: Dictionary=ShopCatalog.customers[before.schedule[int(before.customer_index)]]
+	for row in ShopPreview.compare(before,after,current):
+		if row.kind in ["condition","loss","stack_loss"]: events.append(row)
+	var ids: Array=after.stacks.keys(); ids.sort()
+	for id in ids:
+		var growth: int=int(after.stacks[id])-int(before.stacks.get(id,0))
+		if growth>0: events.append(ShopPreview.entry("stack",id,"%s 축적 +%d" % [ShopCatalog.item(id).name,growth],growth))
+	return events

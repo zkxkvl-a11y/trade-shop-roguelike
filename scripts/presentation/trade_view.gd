@@ -1,0 +1,96 @@
+class_name ShopTradeView
+extends RefCounted
+
+static func item_row(v: Control,id: String,selling: bool,parent: Node,callback: Callable = Callable()) -> void:
+	var item: Dictionary=ShopCatalog.item(id); var run: Dictionary=v.game.run()
+	var q: Dictionary=ShopPrices.sale(run,id,v.game.customer()) if selling else {}
+	var price: int=q.total if selling else ShopPrices.buy(run,id)
+	var press: Callable=callback if callback.is_valid() else func(): v.selected=id; v.feedback.play(""); v._render()
+	var b: Button=v._button("",press,false,130); b.name="Offer_"+id
+	if v.selected==id: b.add_theme_stylebox_override("normal",v._style(Color("485e3e"),v.GOLD,3))
+	parent.add_child(b)
+	var margin: MarginContainer=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,4)
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE; b.add_child(margin)
+	var row: HBoxContainer=HBoxContainer.new(); row.mouse_filter=Control.MOUSE_FILTER_IGNORE; row.add_theme_constant_override("separation",8); margin.add_child(row)
+	row.add_child(v._texture(ShopArt.icon(item.icon),64))
+	var box: VBoxContainer=VBoxContainer.new(); box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; box.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.add_theme_constant_override("separation",0); row.add_child(box)
+	var first: HBoxContainer=HBoxContainer.new(); first.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.add_child(first)
+	var name_label: Label=v._label(item.name,28,v.CREAM); name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; first.add_child(name_label)
+	first.add_child(v._label("%sG" % v._money(price),29,v.GOLD if selling or price<=int(run.cash) else v.RED))
+	var effect: Label=v._label(ShopInsights.short_effect(run,id),26,v.CREAM); effect.name="EffectSummary"; effect.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; effect.custom_minimum_size.x=10; box.add_child(effect)
+	var tag: String="%s · %s · ×%d" % [ShopCatalog.RARITIES[int(item.rarity)],"1개 소모" if item.consumable else "반복",int(run.inventory.get(id,0))]
+	if selling: tag += " · " + q.taste
+	var tags: Label=v._label(tag,26,v.GREEN if selling and q.perfect else v.MUTED); tags.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; tags.custom_minimum_size.x=10; box.add_child(tags)
+
+static func selection(v: Control) -> void:
+	var run: Dictionary=v.game.run(); var selling: bool=run.phase=="SELL"
+	var lines: Array=[]
+	var offers: Array=run.sale_offers if selling else run.buy_offers
+	if v.selected.is_empty() or not v.selected in offers:
+		var first_hint: bool=not v.game.data.settings.get("sell_hint_seen" if selling else "buy_hint_seen",true)
+		lines=["상품 선택 → 확정 · 여기를 눌러 상세" if first_hint else "상품을 골라 효과를 비교하세요", "반복 상품은 팔아도 남아요" if selling else "매입 효과를 비교하거나 건너뛰세요"]
+	else:
+		var id: String=v.selected; var item: Dictionary=ShopCatalog.item(id)
+		if selling:
+			var quote: Dictionary=ShopPrices.sale(run,id,v.game.customer())
+			lines.append("수령 %sG · %s · 상세" % [v._money(quote.total),"1개 소모" if item.consumable else "반복 판매"])
+			var risks: Array=ShopPreview.sale_risks(run,id,v.game.customer())
+			if not risks.is_empty(): lines.append_array(ShopPreview.summary(risks))
+			elif quote.future: lines.append("다음 판매 기본가 +%dG 예약" % quote.future)
+			else: lines.append(ShopInsights.short_effect(run,id))
+		else:
+			var impact: Dictionary=ShopPreview.buy(run,id,v.game.customer())
+			lines.append("%s · 현재 손님 가정" % ("%dG 부족" % -int(impact.cash_after) if impact.cash_after<0 else "남는 %sG" % v._money(impact.cash_after)))
+			if impact.needs_replacement: lines.append("교체품 선택 후 정확한 변화 표시")
+			elif impact.final:
+				lines.append("마지막 매입 · 이후 판매 없음")
+				var days: Array=impact.entries.filter(func(e: Dictionary): return e.kind=="day_cash")
+				if not days.is_empty(): lines.append(days[0].text)
+			else:
+				var summary: Array=ShopPreview.summary(impact.entries)
+				lines.append_array(summary if not summary.is_empty() else ["기존 조합 변화 없음 · 상세 확인"])
+	var b: Button=v._button("",func():
+		if v.selected.is_empty(): v._help()
+		else: v._item_detail(v.selected,selling)
+	,false,118)
+	b.name="SelectionSummary"; v.content.add_child(b)
+	var margin: MarginContainer=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left",10); margin.add_theme_constant_override("margin_right",10); margin.mouse_filter=Control.MOUSE_FILTER_IGNORE; b.add_child(margin)
+	var box: VBoxContainer=VBoxContainer.new(); box.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.alignment=BoxContainer.ALIGNMENT_CENTER; box.add_theme_constant_override("separation",0); margin.add_child(box)
+	for i in range(mini(3,lines.size())):
+		var label: Label=v._label(lines[i],26,v.GOLD if i==0 else v.MUTED)
+		label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; label.custom_minimum_size.x=10; box.add_child(label)
+
+static func impact_details(v: Control,body: VBoxContainer,id: String,replacement: String = "") -> void:
+	var p: Dictionary=ShopPreview.buy(v.game.run(),id,v.game.customer(),replacement)
+	body.add_child(v._wrap("지출 %sG · 남는 현금 %sG\n보유 %d→%d개 · 창고 %d/%d" % [v._money(p.cost),v._money(p.cash_after),p.quantity_before,p.quantity_after,p.capacity_after,ShopRunState.capacity(v.game.run())],28,v.GOLD))
+	if p.needs_replacement:
+		body.add_child(v._wrap("교체품을 고르면 정확한 조합 변화가 표시돼요.",26,v.RED)); return
+	body.add_child(v._wrap("마지막 매입 · 이후 판매 없음" if p.final else "현재 손님 가정 · 매입 직후 비교\n다음 손님 취향·성장은 아직 적용하지 않아요.",26,v.MUTED))
+	if not p.final: body.add_child(v._wrap("이 상품 환산 판매가 %dG\n%s" % [p.new_price,ShopCatalog.item(id).description],26))
+	if p.entries.is_empty(): body.add_child(v._wrap("기존 조합의 현재 변화 없음"))
+	for e in p.entries:
+		var text: String=e.text
+		if e.kind=="price": text="%s: %d→%dG" % [ShopCatalog.item(e.id).name,e.before,e.after]
+		body.add_child(v._wrap(text,26,v.RED if int(e.delta)<0 else v.GREEN))
+	if not p.buy_prices.is_empty():
+		body.add_child(v._wrap("같은 매물이 다시 나올 때의 가격 비교\n당일 조건 유지 가정 · 재등장 보장 아님",26,v.MUTED))
+		for change in p.buy_prices:
+			body.add_child(v._wrap("%s 매입 %d→%dG" % [ShopCatalog.item(change.id).name,change.before,change.after],26,v.GREEN if change.after<change.before else v.RED))
+	body.add_child(v._wrap("정액 할인 뒤 비율·최저가를 적용해요. 성장량은 이후 해당 이벤트마다, 정산은 보유를 유지할 때 적용돼요.",26,v.MUTED))
+
+static func detail(v: Control,id: String,selling: bool,back: Callable = Callable()) -> void:
+	var item: Dictionary=ShopCatalog.item(id); var body: VBoxContainer=v._popup(item.name,back)
+	body.add_child(v._texture(ShopArt.icon(item.icon),110))
+	body.add_child(v._wrap("%s · %s / %s" % [ShopCatalog.RARITIES[int(item.rarity)],ShopCatalog.FAMILIES[item.family],ShopCatalog.SUBTYPES[item.subtype]],28,v.GOLD))
+	body.add_child(v._wrap(item.description,28))
+	body.add_child(v._wrap("판매 시 1개 소모 · 마지막 중첩도 소멸" if item.consumable else "판매해도 상품·중첩이 남아요.",26,v.GREEN))
+	if not selling: impact_details(v,body,id); return
+	var q: Dictionary=ShopPrices.sale(v.game.run(),id,v.game.customer())
+	for reason in q.reasons:
+		if not str(reason).begins_with("적중 추가금"): body.add_child(v._wrap(reason,26,v.MUTED))
+	body.add_child(v._wrap("모든 배율 적용 후 한 번 반올림: %dG\n적중 추가금 +%dG\n최종 수령 %sG" % [q.price,q.bonus,v._money(q.total)],28,v.GOLD))
+	if q.future: body.add_child(v._wrap("다음 판매 기본가에 +%dG 예약" % q.future))
+	for risk in ShopPreview.sale_risks(v.game.run(),id,v.game.customer()): body.add_child(v._wrap(risk.text+" (보유 효과 비교)",26,v.RED))

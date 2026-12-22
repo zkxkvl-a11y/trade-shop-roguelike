@@ -2,61 +2,63 @@ extends SceneTree
 var failures: int=0
 var fixtures: int=0
 var geometry: Dictionary={}
-
 func _initialize() -> void: call_deferred("check_layout")
-
+func capture(scene: Control,size: Vector2i,logical: Vector2i,name: String) -> void:
+ await process_frame;await process_frame
+ fixtures+=1
+ var key: String="%dx%d" % [size.x,size.y]
+ var buttons: Array=[]
+ var container: Control=scene.modal if is_instance_valid(scene.modal) else scene.content
+ for button in container.find_children("*","Button",true,false):
+  var r: Rect2=button.get_global_rect()
+  buttons.append({"name":str(button.name),"text":button.text,"x":r.get_center().x,"y":r.get_center().y})
+  if container==scene.content and r.size.y*size.y/logical.y<44:
+   failures+=1;push_error("TOUCH too small "+name+" "+button.text)
+ geometry[key][name]={"canvas":[scene.get_viewport_rect().size.x,scene.get_viewport_rect().size.y],"buttons":buttons}
+ var rect: Rect2=container.get_global_rect()
+ if rect.position.y < -1 or rect.end.y>logical.y+1 or rect.position.x< -1 or rect.end.x>logical.x+1:
+  failures+=1;push_error("LAYOUT %s %s content=%s canvas=%s" % [size,name,rect,logical])
+ for node in scene.content.find_children("Offer_*","Button",true,false)+scene.content.find_children("SelectionSummary","Button",true,false):
+  for label in node.find_children("*","Label",true,false):
+   var lr: Rect2=label.get_global_rect()
+   if lr.end.y>node.get_global_rect().end.y+1 or lr.end.x>node.get_global_rect().end.x+1:
+    failures+=1;push_error("OFFER overflow %s %s %s" % [size,name,label.text])
+   if label.get_theme_font_size("font_size")*float(size.y)/logical.y<15:
+    failures+=1;push_error("FONT CSS smaller than 15px "+label.text)
 func check_layout() -> void:
-	var scene=load("res://scenes/shop/shop.tscn").instantiate()
-	root.add_child(scene)
-	await process_frame
-	# Godot expects the numeric OpenType tag; a string key silently leaves the font at Thin.
-	var server=TextServerManager.get_primary_interface()
-	for font_and_weight in [[scene.regular_font,550.0],[scene.bold_font,700.0]]:
-		for rid in font_and_weight[0].get_rids():
-			if server.font_get_variation_coordinates(rid).get(2003265652,100.0)!=font_and_weight[1]:
-				failures+=1; push_error("FONT weight was not applied by TextServer")
-	scene.game=ShopRunController.new(false)
-	scene.game.start(77)
-	scene.game.choose_support(scene.game.run().support_offers[0],scene.game.run().action_seq)
-	scene.on_home=false
-	for size in [Vector2i(320,568),Vector2i(360,800),Vector2i(412,915),Vector2i(768,900)]:
-		# Logical canvas mirrors canvas_items/expand for each actual screen ratio.
-		var logical=Vector2i(540,maxi(960,roundi(size.y*540.0/size.x)))
-		if float(size.x)/size.y>540.0/960.0: logical=Vector2i(roundi(size.x*960.0/size.y),960)
-		root.size=logical
-		scene.size=logical
-		var size_key: String="%dx%d" % [size.x,size.y]
-		geometry[size_key]={}
-		for phase in ["HOME","SELL","BUY","DAY_END","DAY_START","RESULT","INITIAL_SUPPORT"]:
-			var run=scene.game.run()
-			run.phase="RESULT" if phase=="HOME" else phase
-			scene.on_home=phase=="HOME"
-			run.buy_offers=["guild_sword","mechanical_crossbow","rainbow_crystal"]
-			run.sale_offers=["apprentice_sword","wood_shield","health_potion"]
-			run.day_summary={"change":1234,"day_bonus":140,"sales":1800,"buys":566,"rerolls":0,"bonuses":0,"perfect":4}
-			run.result={"success":false,"cash":1234,"stats":run.stats}
-			run.support_offers=["start_melee","start_magic","start_ranged"] if phase=="INITIAL_SUPPORT" else ["perfect_bonus","discount","capacity"]
-			scene._render()
-			await process_frame
-			await process_frame
-			fixtures+=1
-			var buttons: Array=[]
-			for button in scene.content.find_children("*","Button",true,false):
-				var r: Rect2=button.get_global_rect()
-				buttons.append({"name":str(button.name),"text":button.text,"x":r.get_center().x,"y":r.get_center().y})
-			geometry[size_key][phase]={"canvas":[scene.get_viewport_rect().size.x,scene.get_viewport_rect().size.y],"buttons":buttons}
-			var rect: Rect2=scene.content.get_global_rect()
-			if rect.position.y < -1 or rect.end.y > logical.y+1 or rect.position.x < -1 or rect.end.x > logical.x+1:
-				failures+=1; push_error("LAYOUT %s %s content=%s canvas=%s" % [size,phase,rect,logical])
-			for node in scene.content.find_children("Offer_*","Button",true,false):
-				for label in node.find_children("*","Label",true,false):
-					var lr: Rect2=label.get_global_rect()
-					if lr.end.y>node.get_global_rect().end.y+1 or lr.end.x>node.get_global_rect().end.x+1:
-						failures+=1; push_error("OFFER overflow %s %s %s" % [size,phase,label.text])
-	DirAccess.make_dir_recursive_absolute("res://build")
-	var output=FileAccess.open("res://build/layout_geometry.json",FileAccess.WRITE)
-	output.store_string(JSON.stringify(geometry)); output.close()
-	if failures==0: print("LAYOUT_CHECKS_PASS: %d static screen fixtures; no automated playthrough" % fixtures)
-	scene.queue_free()
-	await process_frame
-	quit(1 if failures else 0)
+ var scene=load("res://scenes/shop/shop.tscn").instantiate();root.add_child(scene);await process_frame
+ var server=TextServerManager.get_primary_interface()
+ for font_and_weight in [[scene.regular_font,550.0],[scene.bold_font,700.0]]:
+  for rid in font_and_weight[0].get_rids():
+   if server.font_get_variation_coordinates(rid).get(2003265652,100.0)!=font_and_weight[1]:failures+=1;push_error("FONT weight not applied")
+ scene.game=ShopRunController.new(false);scene.game.start(77);scene.game.choose_support(scene.game.run().support_offers[0],scene.game.run().action_seq)
+ var initial: Dictionary=scene.game.data.duplicate(true)
+ for size in [Vector2i(320,568),Vector2i(360,800),Vector2i(412,915),Vector2i(768,900)]:
+  var logical=Vector2i(540,maxi(960,roundi(size.y*540.0/size.x)))
+  if float(size.x)/size.y>540.0/960.0:logical=Vector2i(roundi(size.x*960.0/size.y),960)
+  root.size=logical;scene.size=logical;geometry["%dx%d" % [size.x,size.y]]={}
+  scene.game.data=initial.duplicate(true);scene._close_modal()
+  for phase in ["HOME","SELL","BUY","DAY_END","DAY_START","RESULT","INITIAL_SUPPORT"]:
+   var run: Dictionary=scene.game.run();run.phase="RESULT" if phase=="HOME" else phase;scene.on_home=phase=="HOME";scene.selected=""
+   run.buy_offers=["guild_sword","mechanical_crossbow","rainbow_crystal"];run.sale_offers=["apprentice_sword","wood_shield","health_potion"]
+   run.day_summary={"change":1234,"day_bonus":140,"sales":1800,"buys":566,"rerolls":0,"bonuses":0,"perfect":4,"ledger":ShopLedger.blank(true)}
+   run.result={"success":false,"cash":1234,"stats":run.stats,"ledger":ShopLedger.blank(true)}
+   run.support_offers=["start_melee","start_magic","start_ranged"] if phase=="INITIAL_SUPPORT" else ["perfect_bonus","discount","capacity"]
+   scene._render();await capture(scene,size,logical,phase)
+  var run: Dictionary=scene.game.run();scene.on_home=false;run.phase="SELL";scene.selected=run.sale_offers[0];scene._render();await capture(scene,size,logical,"SELL_SELECTED")
+  run.phase="BUY";scene.selected="guild_sword";scene._render();await capture(scene,size,logical,"BUY_SELECTED")
+  scene._item_detail("guild_sword",false);await capture(scene,size,logical,"ITEM_DETAIL");scene._close_modal()
+  scene._inventory();await capture(scene,size,logical,"INVENTORY");scene._close_modal()
+  run.cash=0;scene._render();await capture(scene,size,logical,"NO_CASH")
+  run.cash=999999;run.inventory={"growth_staff":1,"apprentice_sword":3,"wood_shield":3,"ember_wand":3,"health_potion":3,"pebble_charm":3,"training_bow":2};run.stacks={"growth_staff":77}
+  scene._render();await capture(scene,size,logical,"FULL")
+  scene._replacement("guild_sword",run.action_seq);await capture(scene,size,logical,"REPLACEMENT");scene._replacement_confirm("guild_sword","growth_staff",run.action_seq);await capture(scene,size,logical,"REPLACEMENT_CONFIRM")
+  if scene.selected_replacement!="growth_staff":failures+=1;push_error("Replacement selection lost")
+  scene._close_modal();run.day=5;run.customer_index=9;scene._render();await capture(scene,size,logical,"FINAL_BUY")
+  var ledger: Dictionary=ShopLedger.blank(false)
+  for id in ["cosmic_staff","rainbow_crystal","mechanical_crossbow"]:ShopLedger.record(ledger,id,{"total":12345,"taste":"취향 적중"})
+  run.phase="RESULT";run.result={"success":true,"cash":999999,"stats":run.stats,"ledger":ledger};scene._render();await capture(scene,size,logical,"RESULT_FULL")
+ DirAccess.make_dir_recursive_absolute("res://build")
+ var output=FileAccess.open("res://build/layout_geometry.json",FileAccess.WRITE);output.store_string(JSON.stringify(geometry));output.close()
+ if failures==0:print("LAYOUT_CHECKS_PASS: %d static screen fixtures; CSS text/touch and modal bounds; no automated playthrough" % fixtures)
+ scene.queue_free();await process_frame;quit(1 if failures else 0)

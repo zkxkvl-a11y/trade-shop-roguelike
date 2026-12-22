@@ -19,7 +19,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
   const f=geometry[size][phase]; const target=f.buttons.find(predicate); assert(target,'UI target '+phase);
   const box=await page.locator('#canvas').boundingBox();
   await page.mouse.click(box.x+target.x/f.canvas[0]*box.width,box.y+target.y/f.canvas[1]*box.height);
-  await page.waitForTimeout(380);
+  await page.waitForTimeout(850);
  };
  const versionResponse=await page.request.get(new URL('version.json',baseUrl).href);
  assert.equal(versionResponse.status(),200,'deployed version must be reachable');
@@ -35,12 +35,26 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  const before=await saved();
  await page.screenshot({path:'build/screenshots/03-sell-360x800.png'});
  await click('SELL',b=>b.name.startsWith('Offer_'));
+ await page.screenshot({path:'build/screenshots/03-selected-sale.png'});
  await click('SELL',b=>b.text==='판매 확정');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.phase==='BUY');
  const afterSale=await saved();
  assert.equal(afterSale.run.cash-before.run.cash,afterSale.run.last_sale.total);
  assert.equal(afterSale.run.action_seq,before.run.action_seq+1);
  await page.screenshot({path:'build/screenshots/04-buy-360x800.png'});
+ await click('BUY',b=>b.name.startsWith('Offer_'));
+ await page.screenshot({path:'build/screenshots/04-selected-buy.png'});
+ await click('BUY_SELECTED',b=>b.name==='SelectionSummary');
+ await page.screenshot({path:'build/screenshots/04-buy-details.png'});
+ await page.setViewportSize({width:320,height:568});
+ await page.screenshot({path:'build/screenshots/04-details-folded.png'});
+ await click('ITEM_DETAIL',b=>b.text==='닫기','320x568');
+ await page.setViewportSize({width:360,height:800});
+ await page.screenshot({path:'build/screenshots/04-selection-preserved.png'});
+ assert.deepEqual(await saved(),afterSale,'inspection and resize do not change game state');
+ await click('BUY',b=>b.text.startsWith('보유·조합'));
+ await page.screenshot({path:'build/screenshots/04-inventory.png'});
+ await click('INVENTORY',b=>b.text==='닫기');
  await page.reload();await ready();
  assert.deepEqual(await saved(),afterSale,'reload must preserve candidates, RNG, cash and stacks');
  await click('HOME',b=>b.text==='가게 열기'); // The Continue button occupies the same row.
@@ -65,7 +79,23 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
   await page.screenshot({path:`build/screenshots/06-layout-${width}x${height}.png`});
  }
  assert.deepEqual(errors,[],'Web runtime errors');
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',url:baseUrl,commit:deployedVersion.commit,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
- console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, two reloads, four viewport screenshots');
+ // Load one old saved state; do not play additional transactions.
+ const legacy=JSON.parse(fs.readFileSync('build/legacy-save.json','utf8'));
+ const legacyPage=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
+ const legacyErrors=[];legacyPage.on('pageerror',e=>legacyErrors.push(String(e)));
+ legacyPage.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))legacyErrors.push(m.text())});
+ await legacyPage.goto(baseUrl);
+ await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
+ await legacyPage.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},legacy);
+ await legacyPage.reload();await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
+ const migrated=await legacyPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
+ assert.equal(migrated.schema_version,2);assert.equal(migrated.run.ledger.partial,true);
+ for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','stats'])assert.deepEqual(migrated.run[key],legacy.run[key],'legacy field '+key);
+ assert.deepEqual(await legacyPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),legacy,'original v1 backup retained');
+ await legacyPage.screenshot({path:'build/screenshots/07-legacy-continued.png'});
+ assert.deepEqual(legacyErrors,[],'migration runtime errors');
+ await legacyPage.close();
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1 migration, four viewports');
  await browser.close();server?.kill();
 })().catch(e=>{console.error(e);server?.kill();process.exit(1)});

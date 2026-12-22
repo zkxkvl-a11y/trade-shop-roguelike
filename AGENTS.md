@@ -1,7 +1,7 @@
 # 한몫상점 — execution rules
 
 - This independent project is a portrait mobile shop roguelike inspired by the choice structure of BUY SELL. Original names, illustrations, audio and data are used.
-- Product baseline and authorized PATCH 01 scope: `docs/MASTER_PLAN_KO.md`. Keep dialogue short; trading and inventory synergies are the core experience.
+- Product baseline: `docs/MASTER_PLAN_KO.md`. Authorized PATCH 02 A–F scope: `docs/PATCH02_PLAN_KO.md`. Keep the existing 36-item economy and hosting URL. Keep dialogue short; trading and inventory synergies are the core experience.
 - Godot **4.7.2**, GDScript, Compatibility, single-thread Web. Engine and export templates must match. Canvas baseline 540×960; verify 320×568, 360×800, 412×915 and 768×900.
 - `ㅍㅊㄱㅎㅅ` means plan only. `ㅌㅍㄱㄱ` means implement the approved integrated patch, run meaningful required checks, resolve failures, open PR, confirm CI, merge main, deploy and verify actual public version and startup/save. Do not report a partial scaffold or commit as complete.
 - No automated full playthroughs, multi-seed win-rate studies or long balancing simulations. Use fixed-state price/ownership/save/boundary checks and static screens. A brief one- or two-transaction Web smoke is allowed. The user evaluates fun and difficulty.

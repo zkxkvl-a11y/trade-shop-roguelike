@@ -43,7 +43,7 @@ static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionar
 	if perfect:
 		bonus = int(effect.get("perfect_cash", 0)) + (100 if "perfect_bonus" in run.supports else 0)
 	if bonus: reasons.append("적중 추가금 +%dG" % bonus)
-	return {"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"growth":growth,"future":int(effect.get("next_bonus",0))}
+	return {"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
 
 static func buy(run: Dictionary, id: String) -> int:
 	var item: Dictionary = ShopCatalog.item(id)

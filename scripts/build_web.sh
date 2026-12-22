@@ -17,9 +17,11 @@ run_checked() {
 run_checked import --headless --editor --path . --import --quit
 run_checked core --headless --path . --script res://tests/core_checks.gd
 grep -q 'CORE_CHECKS_PASS' build/logs/core.log
+run_checked patch02 --headless --path . --script res://tests/patch02_checks.gd
+grep -q 'PATCH02_CHECKS_PASS' build/logs/patch02.log
 run_checked layout --headless --path . --script res://tests/layout_checks.gd
 grep -q 'LAYOUT_CHECKS_PASS' build/logs/layout.log
 run_checked startup --headless --path . --quit-after 3
 run_checked export --headless --path . --export-release Web build/web/index.html
 python3 scripts/prepare_pages.py build/web
-cat build/logs/core.log build/logs/layout.log
+cat build/logs/core.log build/logs/patch02.log build/logs/layout.log

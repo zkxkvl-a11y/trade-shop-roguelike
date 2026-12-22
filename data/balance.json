@@ -1,6 +1,6 @@
 {
-  "version": "0.1.0",
-  "schema": 1,
+  "version": "0.2.0",
+  "schema": 2,
   "days": 5,
   "customers_per_day": 10,
   "starting_cash": 400,
