@@ -24,6 +24,9 @@ html,body{width:100%;height:100%;background:#14291f;font-family:system-ui,sans-s
 #status-progress{accent-color:#edc77b;border:0;height:8px;border-radius:8px;bottom:20%}
 </style>'''
 html=html.replace('</head>',css+'</head>')
+html=html.replace('Error\\nThe following features required to run Godot projects on the Web are missing:\\n','게임 실행에 필요한 브라우저 기능이 없어요.\\nWebGL2를 지원하고 그래픽 가속을 사용할 수 있는 브라우저에서 열어 주세요.\\n')
+html=html.replace('WebGL2 - Check web browser configuration and hardware support','WebGL2 그래픽 기능을 사용할 수 없어요. 브라우저 설정과 지원 여부를 확인해 주세요.')
+html=html.replace("missing.join('\\n')", "missing.map(feature=>feature.startsWith('WebGL2')?'WebGL2 그래픽 기능을 사용할 수 없어요.':feature).join('\\n')")
 wasm=root/(prefix+'.wasm'); original=wasm.read_bytes(); parts=[]
 for i,start in enumerate(range(0,len(original),20*1024*1024)):
  name=prefix+'.wasm.part%03d'%i; (root/name).write_bytes(original[start:start+20*1024*1024]);parts.append(name)

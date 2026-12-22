@@ -30,9 +30,22 @@ static func trigger(run: Dictionary, event: String) -> void:
 	for id in run.inventory:
 		var rule: Dictionary = ShopCatalog.item(id).effects.get("growth", {})
 		if rule.get("event", "") == event:
-			var amount: int = metric(run, rule, id) * int(rule.get("value", 1))
-			if event == "customer_start" and "growth" in run.supports and ShopCatalog.item(id).family == "magic": amount += 1
+			var amount: int = growth_rate(run,id)
 			run.stacks[id] = int(run.stacks.get(id, 0)) + amount
+
+static func growth_rate(run: Dictionary, id: String) -> int:
+	if not run.inventory.has(id): return 0
+	var rule: Dictionary = ShopCatalog.item(id).effects.get("growth",{})
+	if rule.is_empty(): return 0
+	var amount: int = metric(run,rule,id)*int(rule.get("value",1))
+	if rule.event == "customer_start" and "growth" in run.supports and ShopCatalog.item(id).family == "magic": amount += 1
+	return amount
+
+static func condition(run: Dictionary, id: String) -> Dictionary:
+	var rule: Dictionary = ShopCatalog.item(id).effects.get("mult",{})
+	if rule.is_empty(): return {}
+	var count: int = metric(run,rule,id)
+	return {"count":count,"required":int(rule.min),"active":count>=int(rule.min),"percent":int(rule.percent),"rule":rule}
 
 static func day_cash(run: Dictionary) -> int:
 	var amount: int = 350 if "day_bonus" in run.supports else 0
