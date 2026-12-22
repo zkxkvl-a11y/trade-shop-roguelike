@@ -23,8 +23,8 @@ var notice_text: String = ""
 var last_view_size: Vector2
 
 func _ready() -> void:
-	regular_font = FontVariation.new(); regular_font.base_font = FONT; regular_font.variation_opentype = {"wght":550.0}
-	bold_font = FontVariation.new(); bold_font.base_font = FONT; bold_font.variation_opentype = {"wght":700.0}
+	regular_font = FontVariation.new(); regular_font.base_font = FONT; regular_font.variation_opentype = {2003265652:550.0}
+	bold_font = FontVariation.new(); bold_font.base_font = FONT; bold_font.variation_opentype = {2003265652:700.0}
 	theme = Theme.new(); theme.default_font = regular_font; theme.default_font_size = 26
 	game = ShopRunController.new()
 	game.changed.connect(_changed)

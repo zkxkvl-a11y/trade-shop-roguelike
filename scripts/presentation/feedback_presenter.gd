@@ -16,7 +16,7 @@ func _ready() -> void:
 	notice.add_theme_color_override("font_shadow_color",Color("14251f"))
 	notice.add_theme_constant_override("shadow_offset_x",3); notice.add_theme_constant_override("shadow_offset_y",3)
 	notice.add_theme_font_size_override("font_size",38)
-	var font = FontVariation.new(); font.base_font = preload("res://assets/fonts/NotoSansKR.ttf"); font.variation_opentype = {"wght":700.0}
+	var font = FontVariation.new(); font.base_font = preload("res://assets/fonts/NotoSansKR.ttf"); font.variation_opentype = {2003265652:700.0}
 	notice.add_theme_font_override("font",font)
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(notice)

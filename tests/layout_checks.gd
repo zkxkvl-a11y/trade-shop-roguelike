@@ -9,6 +9,12 @@ func check_layout() -> void:
 	var scene=load("res://scenes/shop/shop.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	# Godot expects the numeric OpenType tag; a string key silently leaves the font at Thin.
+	var server=TextServerManager.get_primary_interface()
+	for font_and_weight in [[scene.regular_font,550.0],[scene.bold_font,700.0]]:
+		for rid in font_and_weight[0].get_rids():
+			if server.font_get_variation_coordinates(rid).get(2003265652,100.0)!=font_and_weight[1]:
+				failures+=1; push_error("FONT weight was not applied by TextServer")
 	scene.game=ShopRunController.new(false)
 	scene.game.start(77)
 	scene.game.choose_support(scene.game.run().support_offers[0],scene.game.run().action_seq)
