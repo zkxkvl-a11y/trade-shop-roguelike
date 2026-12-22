@@ -151,6 +151,8 @@ func run_checks() -> void:
 			scene._act(func():return perform(scene.game,kind))
 			for part in [0.24,0.16,0.20,0.20]:
 				scene.transitions.advance(scene.transitions.duration*part);await process_frame;await process_frame
+				var hint: PanelContainer=scene.transitions.stage.hint_panel
+				expect(hint.size.y<=80 and hint.get_global_rect().end.y<=logical.y,"skip hint remains a compact single line "+key)
 				var receipt: PanelContainer=scene.transitions.stage.receipt
 				expect(receipt.get_global_rect().position.x>=0 and receipt.get_global_rect().end.x<=logical.x and receipt.get_global_rect().end.y<=logical.y,"receipt inside "+key+" "+kind+" "+str(receipt.get_global_rect())+" canvas="+str(scene.transitions.stage.canvas.size))
 				for label in [scene.transitions.stage.title,scene.transitions.stage.amount,scene.transitions.stage.detail]:

@@ -34,7 +34,7 @@ func _ready() -> void:
 	var hint_style=StyleBoxFlat.new();hint_style.bg_color=Color("203c30");hint_style.border_color=Color("7b8765");hint_style.set_border_width_all(1);hint_style.set_corner_radius_all(16)
 	hint_style.content_margin_left=12;hint_style.content_margin_right=12;hint_style.content_margin_top=6;hint_style.content_margin_bottom=6
 	hint_panel.add_theme_stylebox_override("panel",hint_style)
-	hint=label(26,Color("eddfb2"));hint.text="터치하면 빠르게";hint_panel.add_child(hint)
+	hint=label(26,Color("eddfb2"));hint.text="터치하면 빠르게";hint.autowrap_mode=TextServer.AUTOWRAP_OFF;hint_panel.add_child(hint)
 	for i in range(3):
 		var player=AudioStreamPlayer.new();player.volume_db=-8;add_child(player);players.append(player)
 	canvas.hide()
@@ -44,6 +44,7 @@ func _process(_delta: float) -> void:
 	# Container minimum height depends on the wrapped text's settled width.
 	# Shrink again after layout rather than retaining the previous panel's height.
 	receipt.size.y=0
+	hint_panel.size.y=0
 	hint_panel.position.y=receipt.position.y+receipt.size.y+10
 	hint_panel.modulate.a=receipt.modulate.a
 
