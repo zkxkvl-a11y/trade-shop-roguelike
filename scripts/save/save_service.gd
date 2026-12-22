@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":2,"game_version":"0.2.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":3,"game_version":"0.3.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -27,8 +27,8 @@ func load_data() -> Dictionary:
 	if raw.is_empty(): return blank()
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
-		var original = JSON.parse_string(raw)
-		if original is Dictionary and original.get("schema_version",0)==1: save_data(parsed)
+		var original = normalize(JSON.parse_string(raw))
+		if original is Dictionary and original.get("schema_version",0) in [1,2]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -67,7 +67,9 @@ func save_data(data: Dictionary) -> bool:
 static func decode(raw: String) -> Variant:
 	var parsed = normalize(JSON.parse_string(raw))
 	if parsed is Dictionary and parsed.get("schema_version",0)==1 and _validate_base(parsed,1).is_empty():
-		return migrate_v1(parsed)
+		parsed = migrate_v1(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==2 and _validate_v2(parsed).is_empty():
+		return migrate_v2(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -179,8 +181,8 @@ static func migrate_v1(old: Dictionary) -> Dictionary:
 	for record in data.profile.records: record.ledger=ShopLedger.blank(true)
 	return data
 
-static func validate(data: Variant) -> String:
-	var base: String=_validate_base(data)
+static func _validate_v2(data: Variant, schema: int = 2) -> String:
+	var base: String=_validate_base(data,schema)
 	if not base.is_empty(): return base
 	for key in ["sell_hint_seen","buy_hint_seen"]:
 		if not data.settings.get(key,null) is bool: return "안내 설정"
@@ -204,3 +206,63 @@ static func valid_ledger(ledger: Variant) -> bool:
 	if not ShopCatalog.items.has(ledger.best.get("id","")) or not ledger.receipts.has(ledger.best.id): return false
 	if not integral(ledger.best.get("amount",0),1,int(ledger.receipts[ledger.best.id])) or not ledger.best.get("taste",null) is String: return false
 	return true
+
+static func migrate_v2(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=3;data.game_version="0.3.0"
+	if not data.run.is_empty():
+		var run: Dictionary=data.run
+		run.management=ShopManagement.state(int(run.day))
+		run.service_stats=ShopManagement.stats();run.day_service_baseline=ShopManagement.stats()
+		run.stats.services=0
+		if not run.day_baseline.is_empty(): run.day_baseline.services=0
+		if not run.day_summary.is_empty():
+			run.day_summary.services=0;run.day_summary.service_stats=ShopManagement.stats()
+		if not run.result.is_empty(): _add_legacy_services(run.result)
+	for record in data.profile.records: _add_legacy_services(record)
+	return data
+
+static func _add_legacy_services(record: Dictionary) -> void:
+	record.stats.services=0;record.service_stats=ShopManagement.stats()
+
+static func valid_services(stats: Variant, details: Variant, limit: int = 4) -> bool:
+	if not stats is Dictionary or not details is Dictionary: return false
+	if not integral(stats.get("services",-1),0,1000000000): return false
+	for key in ["order_spent","clear_spent"]:
+		if not integral(details.get(key,-1),0,1000000000): return false
+	for key in ["order_count","clear_count"]:
+		if not integral(details.get(key,-1),0,limit): return false
+	if int(details.clear_spent)!=int(details.clear_count)*ShopManagement.CLEAR_FEE: return false
+	if int(details.order_spent)<int(details.order_count)*200 or int(details.order_spent)>int(details.order_count)*650: return false
+	return int(stats.services)==int(details.order_spent)+int(details.clear_spent)
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v2(data,3)
+	if not error.is_empty(): return error
+	for record in data.profile.records:
+		if not valid_services(record.stats,record.get("service_stats",null)): return "과거 관리 집계"
+	var run: Dictionary=data.run
+	if run.is_empty(): return ""
+	if not valid_services(run.stats,run.get("service_stats",null)): return "관리 집계"
+	if not run.get("day_service_baseline",null) is Dictionary: return "관리 일차 기준"
+	var baseline: Dictionary=run.day_service_baseline
+	for key in ShopManagement.stats():
+		if not integral(baseline.get(key,-1),0,int(run.service_stats[key])): return "관리 일차 기준 값"
+	if not valid_services({"services":run.day_baseline.get("services",0)},baseline): return "관리 일차 기준 합계"
+	if not run.day_summary.is_empty() and not valid_services(run.day_summary,run.day_summary.get("service_stats",null),1): return "일일 관리 집계"
+	if run.phase=="RESULT" and not valid_services(run.result.stats,run.result.get("service_stats",null)): return "최종 관리 집계"
+	var m=run.get("management",null)
+	if not m is Dictionary: return "관리 상태"
+	if not integral(m.get("day",0),1,5) or m.day!=run.day: return "관리 일차"
+	for key in ["orders_left","clears_left"]:
+		if not integral(m.get(key,-1),0,0 if run.day==1 else 1): return "관리 횟수"
+	if m.get("offer_mode","") not in ["normal","ordered"] or not m.get("offer_family",null) is String: return "매입 출처"
+	if m.offer_mode=="normal":
+		if not m.offer_family.is_empty(): return "일반 매입 계열"
+	else:
+		if run.phase!="BUY" or run.day==1 or (run.day==5 and run.customer_index==9) or m.orders_left!=0: return "발주 단계"
+		if not ShopCatalog.FAMILIES.has(m.offer_family) or run.buy_offers.is_empty(): return "발주 계열"
+		var pool: Array=ShopOffers.ordered_pool(run,m.offer_family)
+		for id in run.buy_offers:
+			if not id in pool: return "발주 후보"
+	return ""

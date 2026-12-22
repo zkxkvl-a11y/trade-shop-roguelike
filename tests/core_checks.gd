@@ -110,7 +110,7 @@ func _initialize() -> void:
 	expect(run.day==2 and run.phase=="DAY_START" and run.support_offers.size()==3,"next day variable then support")
 	game.choose_support(run.support_offers[0],run.action_seq)
 	expect(run.phase=="SELL" and run.customer_index==0 and run.supports.size()==1,"day start after support")
-	game=fixture(); run=game.run(); run.day=5; run.customer_index=9; run.phase="BUY"; run.cash=25000; run.buy_offers=[]
+	game=fixture(); run=game.run(); run.day=5; run.management=ShopManagement.state(5); run.customer_index=9; run.phase="BUY"; run.cash=25000; run.buy_offers=[]
 	game.skip_buy(run.action_seq)
 	expect(run.phase=="RESULT" and run.result.success and game.data.profile.records.size()==1,"final cash success")
 	expect(not game.next_day(run.action_seq) and game.data.profile.records.size()==1,"no sixth day or repeated record")
