@@ -2,7 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SHOP_GODOT="$(bash scripts/bootstrap_godot.sh)"
-mkdir -p build/logs build/web
+mkdir -p build/logs
+python3 - <<'PY_CLEAN'
+import pathlib, shutil
+output = pathlib.Path('build/web')
+if output.exists(): shutil.rmtree(output)
+output.mkdir(parents=True)
+PY_CLEAN
 run_checked() {
   local name="$1"; shift
   "$SHOP_GODOT" "$@" > "build/logs/$name.log" 2>&1 || { cat "build/logs/$name.log"; return 1; }
