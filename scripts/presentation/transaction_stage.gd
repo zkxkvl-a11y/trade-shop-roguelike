@@ -12,6 +12,7 @@ var title: Label
 var amount: Label
 var detail: Label
 var hint: Label
+var hint_panel: PanelContainer
 var players: Array[AudioStreamPlayer]=[]
 var played: Dictionary={}
 var font: FontVariation
@@ -29,7 +30,11 @@ func _ready() -> void:
 	var box=VBoxContainer.new();box.add_theme_constant_override("separation",5);receipt.add_child(box)
 	title=label(32,Color("ffe3a2"));amount=label(44,Color("fff2cf"));detail=label(26,Color("c2dcc4"))
 	box.add_child(title);box.add_child(amount);box.add_child(detail)
-	hint=label(26,Color("eddfb2"));hint.text="터치하면 빠르게";canvas.add_child(hint)
+	hint_panel=PanelContainer.new();hint_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(hint_panel)
+	var hint_style=StyleBoxFlat.new();hint_style.bg_color=Color("203c30");hint_style.border_color=Color("7b8765");hint_style.set_border_width_all(1);hint_style.set_corner_radius_all(16)
+	hint_style.content_margin_left=12;hint_style.content_margin_right=12;hint_style.content_margin_top=6;hint_style.content_margin_bottom=6
+	hint_panel.add_theme_stylebox_override("panel",hint_style)
+	hint=label(26,Color("eddfb2"));hint.text="터치하면 빠르게";hint_panel.add_child(hint)
 	for i in range(3):
 		var player=AudioStreamPlayer.new();player.volume_db=-8;add_child(player);players.append(player)
 	canvas.hide()
@@ -39,7 +44,8 @@ func _process(_delta: float) -> void:
 	# Container minimum height depends on the wrapped text's settled width.
 	# Shrink again after layout rather than retaining the previous panel's height.
 	receipt.size.y=0
-	hint.position.y=receipt.position.y+receipt.size.y+10
+	hint_panel.position.y=receipt.position.y+receipt.size.y+10
+	hint_panel.modulate.a=receipt.modulate.a
 
 func label(size: int,color: Color) -> Label:
 	var node=Label.new();node.add_theme_font_override("font",font);node.add_theme_font_size_override("font_size",size);node.add_theme_color_override("font_color",color)
@@ -51,7 +57,8 @@ func begin(payload: ShopActionPresentation, positions: Dictionary, settings: Dic
 	canvas.size=get_viewport().get_visible_rect().size;canvas.show();progress=0;elapsed=0
 	var width: float=minf(480,canvas.size.x-40)
 	receipt.size=Vector2(width,0);receipt.position=Vector2((canvas.size.x-width)/2,canvas.size.y*0.41)
-	hint.position=Vector2((canvas.size.x-width)/2,canvas.size.y*0.41+250);hint.size=Vector2(width,40)
+	var hint_width: float=minf(300,width)
+	hint_panel.position=Vector2((canvas.size.x-hint_width)/2,canvas.size.y*0.41+250);hint_panel.size=Vector2(hint_width,0)
 	update_frame(0,0,false)
 
 func play_once(key: String, sound: String) -> void:
@@ -69,7 +76,7 @@ func update_frame(p: float, time: float, _swapped: bool) -> void:
 	var receipt_start: float=0.20 if not muted_motion else 0
 	receipt.visible=p>=receipt_start
 	receipt.modulate.a=1.0 if muted_motion else clampf((p-receipt_start)/0.08,0,1)*clampf((1-p)/0.10,0,1)
-	hint.visible=time>=0.18 and not muted_motion and p<0.90
+	hint_panel.visible=time>=0.18 and not muted_motion and p<0.90
 	title.text=event.heading();amount.text=amount_text();detail.text="\n".join(event.detail_lines(visit_now))
 	if visit_now:
 		title.text="반가운 새 손님"

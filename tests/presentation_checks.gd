@@ -91,6 +91,10 @@ func run_checks() -> void:
 			for part in [0.12,0.20,0.30,0.38]:
 				scene.transitions.advance(length*part)
 				expect(JSON.stringify(scene.game.data)==frozen,kind+" presentation never mutates save")
+				if scene.transitions.active and not scene.on_home:
+					var visible_cash: int=scene.transitions.stage.cash_at(clampf(scene.transitions.elapsed/length,0,1))
+					var goal_label=scene.content.find_child("GoalLabel",true,false)
+					if goal_label is Label: expect(goal_label.text=="목표 25,000G · "+("달성 중" if visible_cash>=25000 else "%sG 남음" % scene._money(25000-visible_cash)),kind+" goal agrees with animated cash")
 			expect(not scene.transitions.active and not scene.input_locked,kind+" input ready on completion")
 			expect(not scene.transitions.stage.canvas.visible,kind+" overlay removed")
 			expect(scene.transitions.stage.players.all(func(player: AudioStreamPlayer):return not player.playing),kind+" audio cleaned")

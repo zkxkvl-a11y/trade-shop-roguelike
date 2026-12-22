@@ -170,9 +170,14 @@ func _anchors() -> Dictionary:
 func _display_cash(cash: int) -> void:
 	var label=content.find_child("CashLabel",true,false)
 	if label is Label: label.text="%sG · %d/5일" % [_money(cash),game.run().day]
+	var goal=content.find_child("GoalLabel",true,false)
+	if goal is Label: goal.text="목표 25,000G · " + ("달성 중" if cash>=25000 else "%sG 남음" % _money(25000-cash))
 
 func _display_arrival(progress: float, time: float, swap_time: float) -> void:
 	if not transitions.active or transitions.settings.get("reduce_motion",false): return
+	if time-swap_time>=0.035:
+		var positions: Dictionary=_anchors()
+		for key in ["customer","inventory","cash"]: transitions.stage.anchors[key]=positions[key]
 	var offers: Array=content.find_children("Offer_*","Button",true,false)
 	for i in range(offers.size()):
 		offers[i].modulate.a=clampf((time-swap_time-i*0.04)/0.07,0,1) if progress<1 else 1
@@ -222,7 +227,7 @@ func _hud() -> void:
 	var row=HBoxContainer.new(); content.add_child(row)
 	var box=VBoxContainer.new(); box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation",0); row.add_child(box)
 	var cash_label=_label("%sG · %d/5일" % [_money(run.cash),run.day],30,GOLD);cash_label.name="CashLabel";box.add_child(cash_label)
-	box.add_child(_label("목표 25,000G · " + ("달성 중" if run.cash>=25000 else "%sG 남음" % _money(25000-run.cash)),26,MUTED))
+	var goal_label=_label("목표 25,000G · " + ("달성 중" if run.cash>=25000 else "%sG 남음" % _money(25000-run.cash)),26,MUTED);goal_label.name="GoalLabel";box.add_child(goal_label)
 	var menu=_button("메뉴",_settings,false,76); menu.custom_minimum_size.x=90; row.add_child(menu)
 	if not game.saver.last_error.is_empty(): content.add_child(_label("저장 실패 · 메뉴에서 백업",26,RED))
 
