@@ -16,8 +16,9 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  const ready=async()=>{await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  const click=async(phase,predicate,size='360x800',targetPage=page)=>{
-  // Godot applies canvas resize on its next frame; wait for both layout and rendering.
-  await targetPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  // Headless background tabs can suspend requestAnimationFrame; keep the UI wait bounded.
+  await targetPage.bringToFront();
+  await targetPage.waitForTimeout(100);
   const f=geometry[size][phase]; const target=f.buttons.find(predicate); assert(target,'UI target '+phase);
   const box=await targetPage.locator('#canvas').boundingBox();
   await targetPage.mouse.click(box.x+target.x/f.canvas[0]*box.width,box.y+target.y/f.canvas[1]*box.height);
