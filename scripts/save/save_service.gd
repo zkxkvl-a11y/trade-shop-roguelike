@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":3,"game_version":"0.3.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":4,"game_version":"0.4.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -69,7 +69,9 @@ static func decode(raw: String) -> Variant:
 	if parsed is Dictionary and parsed.get("schema_version",0)==1 and _validate_base(parsed,1).is_empty():
 		parsed = migrate_v1(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==2 and _validate_v2(parsed).is_empty():
-		return migrate_v2(parsed)
+		parsed = migrate_v2(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==3 and _validate_v3(parsed).is_empty():
+		parsed = migrate_v3(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -225,6 +227,59 @@ static func migrate_v2(old: Dictionary) -> Dictionary:
 static func _add_legacy_services(record: Dictionary) -> void:
 	record.stats.services=0;record.service_stats=ShopManagement.stats()
 
+static func migrate_v3(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=4;data.game_version="0.4.0"
+	if not data.run.is_empty():
+		data.run.support_rules_version=1
+		data.run.support_runtime=ShopSupportRules.runtime()
+		if not data.run.result.is_empty(): data.run.result.support_snapshot=null
+	for record in data.profile.records: record.support_snapshot=null
+	return data
+
+static func valid_support_snapshot(value: Variant) -> bool:
+	if value==null: return true
+	if not value is Dictionary or not value.get("initial_support",null) is String or not value.get("supports",null) is Array: return false
+	if value.initial_support!="" and (not value.initial_support.begins_with("start_") or ShopCatalog.support(value.initial_support).is_empty()): return false
+	if value.supports.size()>4: return false
+	var seen: Array=[]
+	for id in value.supports:
+		if id not in ShopSupportRules.LEGACY+ShopSupportRules.NEW or id in seen: return false
+		seen.append(id)
+	return true
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v3(data,4)
+	if not error.is_empty(): return error
+	for record in data.profile.records:
+		if not record.has("support_snapshot") or not valid_support_snapshot(record.support_snapshot): return "과거 지원 기록"
+	var run: Dictionary=data.run
+	if run.is_empty(): return ""
+	if not integral(run.get("support_rules_version",0),1,2): return "지원 규칙 버전"
+	var runtime=run.get("support_runtime",null)
+	if not runtime is Dictionary: return "지원 진행 상태"
+	if not runtime.get("previous_family",null) is String or (runtime.previous_family!="" and not ShopCatalog.FAMILIES.has(runtime.previous_family)): return "직전 판매 계열"
+	if not integral(runtime.get("reserved_cash",-1),0,120) or int(runtime.reserved_cash) not in [0,120]: return "포장 예약 금액"
+	if int(run.support_rules_version)==1 and (runtime.previous_family!="" or runtime.reserved_cash!=0): return "기존 판 지원 상태"
+	if runtime.reserved_cash==120 and not ShopSupportRules.enabled(run,"life_chain"): return "포장 예약 지원"
+	var allowed: Array=ShopSupportRules.LEGACY.duplicate()
+	if int(run.support_rules_version)==2: allowed+=ShopSupportRules.NEW
+	for id in run.supports:
+		if id not in allowed: return "규칙 버전의 운영 지원"
+	if run.initial_support!="" and (not run.initial_support.begins_with("start_") or ShopCatalog.support(run.initial_support).is_empty()): return "초기 지원"
+	var seen: Array=[]
+	for id in run.support_offers:
+		if id in seen: return "지원 후보 중복"
+		seen.append(id)
+		if run.phase=="INITIAL_SUPPORT":
+			if not str(id).begins_with("start_"): return "초기 지원 후보"
+		elif run.phase=="DAY_START":
+			if id not in allowed: return "운영 지원 후보"
+		elif run.phase!="RESULT" or int(run.support_rules_version)!=1: return "지원 후보 단계"
+		elif id not in allowed and not str(id).begins_with("start_"): return "과거 종료 지원 후보"
+	if run.phase=="RESULT" and (not run.result.has("support_snapshot") or not valid_support_snapshot(run.result.support_snapshot)): return "최종 지원 기록"
+	return ""
+
 static func valid_services(stats: Variant, details: Variant, limit: int = 4) -> bool:
 	if not stats is Dictionary or not details is Dictionary: return false
 	if not integral(stats.get("services",-1),0,1000000000): return false
@@ -236,8 +291,8 @@ static func valid_services(stats: Variant, details: Variant, limit: int = 4) -> 
 	if int(details.order_spent)<int(details.order_count)*200 or int(details.order_spent)>int(details.order_count)*650: return false
 	return int(stats.services)==int(details.order_spent)+int(details.clear_spent)
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v2(data,3)
+static func _validate_v3(data: Variant, schema: int = 3) -> String:
+	var error: String=_validate_v2(data,schema)
 	if not error.is_empty(): return error
 	for record in data.profile.records:
 		if not valid_services(record.stats,record.get("service_stats",null)): return "과거 관리 집계"

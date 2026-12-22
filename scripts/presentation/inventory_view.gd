@@ -23,8 +23,10 @@ static func open(v: Control) -> void:
 	for family in ShopCatalog.FAMILIES: counts.append("%s %d개/%d종" % [ShopCatalog.FAMILIES[family],ShopEffects.metric(run,{"metric":"family","key":family}),ShopEffects.metric(run,{"metric":"distinct","key":family})])
 	body.add_child(v._wrap(" · ".join(counts),26,v.GOLD))
 	body.add_child(v._wrap("오늘: "+ShopCatalog.condition_text(run.condition)))
-	for support in run.supports: body.add_child(v._wrap("지원 · "+ShopCatalog.support(support).description,26,v.GREEN))
-	body.add_child(v._wrap("현재 구성 마감 지급 %dG" % ShopEffects.day_cash(run),28,v.GOLD))
+	for support in run.supports:
+		body.add_child(v._wrap("지원 · "+ShopCatalog.support(support).name+"\n"+ShopCatalog.support(support).description,26,v.GREEN))
+		if support in ShopSupportRules.NEW: body.add_child(v._wrap(ShopSupportView.status(run,support,true),26,v.MUTED))
+	body.add_child(v._wrap("현재 재고·현금 기준 마감 %dG" % ShopEffects.day_cash(run),28,v.GOLD))
 	for family in ShopCatalog.FAMILIES:
 		var discount: int=ShopEffects.purchase_discount(run,family)
 		if discount: body.add_child(v._wrap("%s 정액 할인 %dG" % [ShopCatalog.FAMILIES[family],discount],26,v.MUTED))

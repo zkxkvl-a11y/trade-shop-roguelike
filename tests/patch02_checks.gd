@@ -14,10 +14,11 @@ func legacy(data: Dictionary) -> Dictionary:
  var old=data.duplicate(true);old.schema_version=1;old.game_version="0.1.0"
  old.settings.erase("sell_hint_seen");old.settings.erase("buy_hint_seen")
  if not old.run.is_empty():
+  old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot")
   old.run.erase("management");old.run.erase("service_stats");old.run.erase("day_service_baseline");old.run.stats.erase("services");old.run.day_baseline.erase("services");old.run.day_summary.erase("services");old.run.day_summary.erase("service_stats")
   if not old.run.result.is_empty():old.run.result.stats.erase("services");old.run.result.erase("service_stats")
   old.run.erase("ledger");old.run.erase("day_ledger");old.run.result.erase("ledger");old.run.day_summary.erase("ledger")
- for record in old.profile.records:record.erase("ledger");record.stats.erase("services");record.erase("service_stats")
+ for record in old.profile.records:record.erase("support_snapshot");record.erase("ledger");record.stats.erase("services");record.erase("service_stats")
  return old
 func _initialize() -> void:
  ShopCatalog.initialize()
@@ -81,7 +82,7 @@ func _initialize() -> void:
   var old: Dictionary=legacy(game.data)
   var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
   expect(ShopSaveService.validate(upgraded).is_empty(),"upgrade phase "+phase)
-  expect(upgraded.schema_version==3 and upgraded.game_version=="0.3.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
+  expect(upgraded.schema_version==4 and upgraded.game_version=="0.4.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
   for key in ["cash","phase","day","customer_index","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","supports","schedule","stats"]:
    var actual=upgraded.run[key].duplicate(true) if key=="stats" else upgraded.run[key]
    if key=="stats":actual.erase("services")

@@ -100,6 +100,86 @@
       "name": "마법 연구노트",
       "description": "마법 상품의 손님 방문 중첩 +1\n축적지팡이·별하늘지팡이에 적용",
       "icon": 14
+    },
+    {
+      "id": "stock_bundle",
+      "name": "묶음 진열대",
+      "description": "같은 근접 상품 2개면 판매 +160G\n3개면 +240G · 배율 적용 뒤 추가",
+      "icon": 0,
+      "effect": {
+        "two_cash": 160,
+        "three_cash": 240
+      }
+    },
+    {
+      "id": "perfect_copy",
+      "name": "필사 장부",
+      "description": "취향 적중 판매 뒤 두 지팡이 중첩 +2\n축적지팡이·별하늘지팡이에 적용",
+      "icon": 9,
+      "effect": {
+        "stacks": 2
+      }
+    },
+    {
+      "id": "consumable_wrap",
+      "name": "일회용 특판대",
+      "description": "소모품 판매 +250G\n배율 적용 뒤 추가 · 1개 소모",
+      "icon": 17,
+      "effect": {
+        "cash": 250
+      }
+    },
+    {
+      "id": "life_chain",
+      "name": "덤 얹는 포장대",
+      "description": "반복 생활 상품을 팔면\n다음 판매 고정 +120G 예약",
+      "icon": 26,
+      "effect": {
+        "reservation": 120
+      }
+    },
+    {
+      "id": "gem_display",
+      "name": "보석 세공대",
+      "description": "보석 3종이면 보석 판매 +180G\n5종이면 +300G · 고정 추가금",
+      "icon": 31,
+      "effect": {
+        "low_types": 3,
+        "high_types": 5,
+        "low_cash": 180,
+        "high_cash": 300
+      }
+    },
+    {
+      "id": "family_relay",
+      "name": "교차 진열대",
+      "description": "직전 판매와 다른 계열을 팔면\n고정 +120G · 첫 판매 제외",
+      "icon": 20,
+      "effect": {
+        "cash": 120
+      }
+    },
+    {
+      "id": "cash_safe",
+      "name": "비상금 금고",
+      "description": "마감 전 현금 1,000G마다 +60G\n하루 최대 600G · 다른 마감금 제외",
+      "icon": 33,
+      "effect": {
+        "group": 1000,
+        "per_group": 60,
+        "max_groups": 10
+      }
+    },
+    {
+      "id": "variety_sign",
+      "name": "종합상점 간판",
+      "description": "5계열 모두 + 전체 10종 보유 시\n모든 판매 고정 +120G",
+      "icon": 35,
+      "effect": {
+        "families": 5,
+        "types": 10,
+        "cash": 120
+      }
     }
   ]
 }
