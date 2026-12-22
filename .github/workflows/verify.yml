@@ -53,3 +53,35 @@ jobs:
       - name: Deploy verified preview
         id: deployment
         uses: actions/deploy-pages@v5
+  public-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [godot-web, deploy-preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: patch01-web-and-checks
+          path: build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare public browser check
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install chromium --only-shell
+      - name: Verify public commit and first trade
+        run: npm run test:web
+        env:
+          SMOKE_BASE_URL: https://zkxkvl-a11y.github.io/trade-shop-roguelike/
+          EXPECTED_COMMIT: ${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patch01-public-browser-check
+          path: |
+            build/web-smoke.json
+            build/screenshots/
+          retention-days: 7
