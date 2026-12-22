@@ -1,0 +1,5 @@
+.godot/
+build/
+*.log
+.DS_Store
+assets/fonts/NotoSansKR.ttf

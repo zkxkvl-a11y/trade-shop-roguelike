@@ -1,0 +1,22 @@
+name: PATCH 01 verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  godot-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and fixed-state checks
+        run: bash scripts/build_web.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patch01-web-and-checks
+          path: build/
+          retention-days: 7

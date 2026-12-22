@@ -1,0 +1,161 @@
+class_name ShopSaveService
+extends RefCounted
+
+const PRIMARY = "hanmok_shop_v1"
+const BACKUP = "hanmok_shop_v1_backup"
+const FILE = "user://shop-save.json"
+const BACKUP_FILE = "user://shop-save.backup.json"
+var last_error: String = ""
+var recovery_notice: String = ""
+
+static func blank() -> Dictionary:
+	return {"schema_version":1,"game_version":"0.1.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false}}
+
+func _read(key: String) -> String:
+	if OS.has_feature("web"):
+		var value = JavaScriptBridge.eval("(()=>{try{return localStorage.getItem(%s)||''}catch(e){return '__STORAGE_ERROR__'}})()" % JSON.stringify(key))
+		return str(value) if value != null else "__STORAGE_ERROR__"
+	var path: String = FILE if key == PRIMARY else BACKUP_FILE
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+
+func load_data() -> Dictionary:
+	ShopCatalog.initialize()
+	var raw: String = _read(PRIMARY)
+	if raw == "__STORAGE_ERROR__":
+		last_error = "기기 저장소를 사용할 수 없어요. 백업을 내보내 주세요."
+		return blank()
+	if raw.is_empty(): return blank()
+	var parsed = decode(raw)
+	if validate(parsed).is_empty(): return parsed
+	var backup = decode(_read(BACKUP))
+	if validate(backup).is_empty():
+		recovery_notice = "저장 오류가 있어 최근 정상 백업을 불러왔어요."
+		return backup
+	last_error = "저장을 읽지 못했어요. 기존 파일은 보존했어요. 설정에서 백업을 가져와 주세요."
+	return blank()
+
+func save_data(data: Dictionary) -> bool:
+	var error: String = validate(data)
+	if not error.is_empty(): last_error = "저장 검증 실패: " + error; return false
+	var raw: String = JSON.stringify(data)
+	var previous: String = _read(PRIMARY)
+	var previous_valid: bool = not previous.is_empty() and validate(decode(previous)).is_empty()
+	if OS.has_feature("web"):
+		var js: String = "(()=>{try{"
+		if previous_valid: js += "localStorage.setItem(%s,%s);" % [JSON.stringify(BACKUP),JSON.stringify(previous)]
+		js += "localStorage.setItem(%s,%s);return true}catch(e){return false}})()" % [JSON.stringify(PRIMARY), JSON.stringify(raw)]
+		if JavaScriptBridge.eval(js) != true:
+			last_error = "자동 저장에 실패했어요. 설정에서 백업을 내보내 주세요."
+			return false
+	else:
+		if previous_valid:
+			var backup_file = FileAccess.open(BACKUP_FILE, FileAccess.WRITE)
+			if backup_file == null: last_error = "백업 파일을 쓰지 못했어요."; return false
+			backup_file.store_string(previous); backup_file.close()
+		var file = FileAccess.open(FILE + ".tmp", FileAccess.WRITE)
+		if file == null: last_error = "저장 파일을 쓰지 못했어요."; return false
+		file.store_string(raw); file.flush()
+		var write_error: int = file.get_error(); file.close()
+		if write_error != OK: last_error = "저장 공간을 확인해 주세요."; return false
+		if DirAccess.rename_absolute(FILE + ".tmp", FILE) != OK: last_error = "저장 파일 교체에 실패했어요."; return false
+	last_error = ""
+	return true
+
+static func decode(raw: String) -> Variant:
+	return normalize(JSON.parse_string(raw))
+
+static func normalize(value: Variant) -> Variant:
+	if value is float and is_finite(value) and value == floor(value): return int(value)
+	if value is Array:
+		var result: Array = []
+		for entry in value: result.append(normalize(entry))
+		return result
+	if value is Dictionary:
+		var result: Dictionary = {}
+		for key in value: result[str(key)] = normalize(value[key])
+		return result
+	return value
+
+static func integral(value: Variant, low: int, high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value) == floor(float(value)) and value >= low and value <= high
+
+static func validate(data: Variant) -> String:
+	ShopCatalog.initialize()
+	if not data is Dictionary: return "파일 형식"
+	if data.get("schema_version", 0) != 1: return "지원하지 않는 저장 버전"
+	if not data.get("game_version", null) is String: return "게임 버전"
+	if not data.get("run", null) is Dictionary or not data.get("profile", null) is Dictionary or not data.get("settings", null) is Dictionary: return "필수 영역 누락"
+	var profile: Dictionary = data.profile
+	if not profile.get("discovered", null) is Array or not profile.get("records", null) is Array or not integral(profile.get("best",-1),0,1000000000): return "기록 정보"
+	if profile.records.size() > 10: return "기록 개수"
+	for id in profile.discovered:
+		if not ShopCatalog.items.has(id): return "발견 상품"
+	for record in profile.records:
+		if not valid_result(record): return "결과 기록"
+	for key in ["sound", "fast"]:
+		if not data.settings.get(key, null) is bool: return "설정 값"
+	var run: Dictionary = data.run
+	if run.is_empty(): return ""
+	for key in ["id","phase","rng_state","initial_support"]:
+		if not run.get(key,null) is String: return "진행 정보 " + key
+	if run.phase not in ["INITIAL_SUPPORT","DAY_START","SELL","BUY","DAY_END","RESULT"]: return "진행 단계"
+	for key in ["inventory","stacks","condition","stats","day_baseline","day_summary","last_sale","result"]:
+		if not run.get(key,null) is Dictionary: return "누락된 데이터 " + key
+	for key in ["supports","support_offers","schedule","sale_offers","buy_offers"]:
+		if not run.get(key,null) is Array: return "후보 정보 " + key
+	for key in ["cash","next_bonus","action_seq"]:
+		if not integral(run.get(key,-1),0,1000000000): return "진행 수치 " + key
+	if not integral(run.get("day",0),1,5) or not integral(run.get("customer_index",-1),0,9): return "일차 또는 손님 순서"
+	if not run.get("abandoned",null) is bool: return "종료 상태"
+	if not run.rng_state.is_valid_int(): return "난수 상태"
+	for key in ["sale_rerolls","buy_rerolls"]:
+		if not integral(run.get(key,-1),0,1): return "재입고 횟수"
+	for key in ["sales","buys","rerolls","bonuses","perfect"]:
+		if not integral(run.stats.get(key,-1),0,1000000000): return "정산 수치"
+	for id in run.inventory:
+		if not ShopCatalog.items.has(id) or not integral(run.inventory[id],1,3): return "보유 상품"
+	for id in run.stacks:
+		if not run.inventory.has(id) or not integral(run.stacks[id],0,1000000): return "상품 중첩"
+	if ShopRunState.permanent_count(run) < 1 or ShopRunState.total(run) > ShopRunState.capacity(run): return "보유 한도"
+	var unique: Dictionary = {}
+	for id in run.supports:
+		if ShopCatalog.support(id).is_empty() or str(id).begins_with("start_") or unique.has(id): return "운영 지원"
+		unique[id] = true
+	if run.supports.size() > 4: return "운영 지원 개수"
+	for id in run.support_offers:
+		if ShopCatalog.support(id).is_empty() or id in run.supports: return "지원 후보"
+	if run.phase in ["INITIAL_SUPPORT","DAY_START"] and run.support_offers.size() != 3: return "지원 후보 개수"
+	var condition_id: String = str(run.condition.get("id", ""))
+	if condition_id not in ["neutral","inflation","reroll_fee","hype","precise","life_sale","shortage"]: return "당일 변수"
+	if condition_id in ["hype","shortage"] and not ShopCatalog.FAMILIES.has(run.condition.get("family", "")): return "변수 계열"
+	if run.phase in ["SELL","BUY","DAY_END","RESULT"] and run.schedule.size() != 10: return "손님 일정"
+	for id in run.schedule:
+		if not ShopCatalog.customers.has(id): return "손님 종류"
+	for key in ["sale_offers","buy_offers"]:
+		unique = {}
+		if run[key].size() > 3: return "후보 개수"
+		for id in run[key]:
+			if not ShopCatalog.items.has(id) or unique.has(id): return "후보 중복 또는 종류"
+			unique[id] = true
+			if key == "sale_offers" and run.phase == "SELL" and not run.inventory.has(id): return "판매 후보 소유권"
+	if run.phase == "SELL" and run.sale_offers.is_empty(): return "판매 후보 없음"
+	if run.phase == "RESULT" and not valid_result(run.result): return "종료 결과"
+	if run.phase in ["SELL","BUY","DAY_END","RESULT"]:
+		for key in ["cash","sales","buys","rerolls","bonuses","perfect"]:
+			if not integral(run.day_baseline.get(key,-1),0,1000000000): return "일차 시작 정산"
+	if run.phase == "DAY_END":
+		for key in ["cash","day_bonus","sales","buys","rerolls","bonuses","perfect"]:
+			if not integral(run.day_summary.get(key,-1),0,1000000000): return "일차 정산"
+		if not integral(run.day_summary.get("change",null),-1000000000,1000000000): return "일차 현금 변화"
+	return ""
+
+static func valid_result(record: Variant) -> bool:
+	if not record is Dictionary: return false
+	if not record.get("id",null) is String or not integral(record.get("cash",-1),0,1000000000): return false
+	if not record.get("stats",null) is Dictionary or not record.get("inventory",null) is Dictionary: return false
+	if not record.get("success",null) is bool or not record.get("abandoned",null) is bool or not integral(record.get("day",0),1,5): return false
+	for key in ["sales","buys","rerolls","bonuses","perfect"]:
+		if not integral(record.stats.get(key,-1),0,1000000000): return false
+	for id in record.inventory:
+		if not ShopCatalog.items.has(id) or not integral(record.inventory[id],1,3): return false
+	return true

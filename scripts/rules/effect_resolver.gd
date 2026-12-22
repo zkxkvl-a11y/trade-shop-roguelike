@@ -1,0 +1,48 @@
+class_name ShopEffects
+extends RefCounted
+
+static func metric(run: Dictionary, rule: Dictionary, self_id: String = "") -> int:
+	var key: String = str(rule.get("key", ""))
+	match str(rule.get("metric", "one")):
+		"one": return 1
+		"self": return int(run.inventory.get(self_id, 0))
+		"day": return int(run.day)
+		"cash_groups": return mini(int(run.cash) / int(rule.group), int(rule.get("cap", 100000)))
+		"all_distinct": return run.inventory.size()
+		"families":
+			var families: Dictionary = {}
+			for id in run.inventory: families[ShopCatalog.item(id).family] = true
+			return families.size()
+	var count: int = 0
+	for id in run.inventory:
+		var item: Dictionary = ShopCatalog.item(id)
+		match str(rule.metric):
+			"family", "family_groups":
+				if item.family == key: count += int(run.inventory[id])
+			"distinct":
+				if item.family == key: count += 1
+			"subtype":
+				if item.subtype == key: count += int(run.inventory[id])
+	if str(rule.metric) == "family_groups": count = count / int(rule.group)
+	return count
+
+static func trigger(run: Dictionary, event: String) -> void:
+	for id in run.inventory:
+		var rule: Dictionary = ShopCatalog.item(id).effects.get("growth", {})
+		if rule.get("event", "") == event:
+			var amount: int = metric(run, rule, id) * int(rule.get("value", 1))
+			if event == "customer_start" and "growth" in run.supports and ShopCatalog.item(id).family == "magic": amount += 1
+			run.stacks[id] = int(run.stacks.get(id, 0)) + amount
+
+static func day_cash(run: Dictionary) -> int:
+	var amount: int = 350 if "day_bonus" in run.supports else 0
+	for id in run.inventory:
+		amount += int(ShopCatalog.item(id).effects.get("day_cash", 0)) * int(run.inventory[id])
+	return amount
+
+static func purchase_discount(run: Dictionary, family: String) -> int:
+	var amount: int = 0
+	for id in run.inventory:
+		var rule: Dictionary = ShopCatalog.item(id).effects.get("discount", {})
+		if rule.get("family", "") in ["all", family]: amount += int(rule.get("value", 0)) * int(run.inventory[id])
+	return amount

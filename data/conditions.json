@@ -1,0 +1,32 @@
+[
+  {
+    "id": "inflation",
+    "name": "들썩이는 도매가",
+    "description": "오늘 모든 매입가 +20%"
+  },
+  {
+    "id": "reroll_fee",
+    "name": "분주한 배달길",
+    "description": "오늘 판매 재입고 비용 +40G"
+  },
+  {
+    "id": "hype",
+    "name": "오늘의 유행",
+    "description": "오늘 {family} 판매가 +30%"
+  },
+  {
+    "id": "precise",
+    "name": "까다로운 취향",
+    "description": "오늘 세부 취향 적중 ×1.7 (기본 ×1.4)"
+  },
+  {
+    "id": "life_sale",
+    "name": "생활용품 장날",
+    "description": "오늘 생활 매입가 −30%"
+  },
+  {
+    "id": "shortage",
+    "name": "입고 지연",
+    "description": "오늘 {family} 구매 매물 없음 · 보유품 판매 가능"
+  }
+]

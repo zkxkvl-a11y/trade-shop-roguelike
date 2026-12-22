@@ -1,0 +1,48 @@
+{
+  "version": "0.1.0",
+  "schema": 1,
+  "days": 5,
+  "customers_per_day": 10,
+  "starting_cash": 400,
+  "goal": 25000,
+  "capacity": 18,
+  "max_copies": 3,
+  "sale_reroll": 60,
+  "buy_reroll": 100,
+  "buy_floor": 20,
+  "rarity_weights": [
+    [
+      80,
+      20,
+      0
+    ],
+    [
+      80,
+      20,
+      0
+    ],
+    [
+      65,
+      30,
+      5
+    ],
+    [
+      65,
+      30,
+      5
+    ],
+    [
+      50,
+      40,
+      10
+    ]
+  ],
+  "starting_items": [
+    "apprentice_sword",
+    "wood_shield",
+    "ember_wand",
+    "training_bow",
+    "health_potion",
+    "pebble_charm"
+  ]
+}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SHOP_GODOT="$(bash scripts/bootstrap_godot.sh)"
+mkdir -p build/logs build/web
+run_checked() {
+  local name="$1"; shift
+  "$SHOP_GODOT" "$@" > "build/logs/$name.log" 2>&1 || { cat "build/logs/$name.log"; return 1; }
+  if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' "build/logs/$name.log"; then cat "build/logs/$name.log"; return 1; fi
+}
+run_checked import --headless --editor --path . --import --quit
+run_checked core --headless --path . --script res://tests/core_checks.gd
+grep -q 'CORE_CHECKS_PASS' build/logs/core.log
+run_checked layout --headless --path . --script res://tests/layout_checks.gd
+grep -q 'LAYOUT_CHECKS_PASS' build/logs/layout.log
+run_checked startup --headless --path . --quit-after 3
+run_checked export --headless --path . --export-release Web build/web/index.html
+python3 scripts/prepare_pages.py build/web
+cat build/logs/core.log build/logs/layout.log
