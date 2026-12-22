@@ -342,3 +342,8 @@ main 병합 후에는 배포 작업의 성공 상태뿐 아니라 공개 파일�
 ## PATCH 03 구현 기준 추가 · 2026-12-23
 
 승인 범위는 [PATCH 03 계획](PATCH03_PLAN_KO.md) A~F다. 36종과 기존 일반 거래를 유지하며 발주·정리의 별도 비용과 제한 후보를 추가한다. 저장은 v3, 공개 호스트는 GitHub Pages를 유지한다. 구현·이전·검증은 [PATCH 03 안내](PATCH03_IMPLEMENTATION_KO.md)를 따른다. 위 초기 계획의 후속 번호는 당시 제안이며 실제 승인된 개별 패치 문서를 우선한다.
+
+
+## PATCH 04 승인 확장
+
+운영 지원 8종 추가(총 14종), 신규 판의 보유 연계 3슬롯 후보, 선택·확정 UI, 조건·예약·마감 미리보기, schema 4 이전 및 결과의 지원 기록을 적용한다. 기존 판은 6종 지원·원래 추첨 순서로 유지한다. 상품 36종과 기본 경제·PATCH 03 발주/정리 규칙은 보존한다. 상세 기준은 [PATCH04_PLAN_KO.md](PATCH04_PLAN_KO.md), 실제 구조와 검증은 [PATCH04_IMPLEMENTATION_KO.md](PATCH04_IMPLEMENTATION_KO.md)를 따른다.

@@ -89,10 +89,14 @@ func sell(id: String, seq: int) -> bool:
 	ShopLedger.record(data.run.day_ledger,id,quote)
 	data.settings.sell_hint_seen = true
 	data.run.next_bonus = 0
+	if int(data.run.support_rules_version)==2: data.run.support_runtime.reserved_cash=0
 	if quote.perfect:
 		data.run.stats.perfect += 1
 		ShopEffects.trigger(data.run,"perfect")
 	data.run.next_bonus = int(ShopCatalog.item(id).effects.get("next_bonus",0))
+	if int(data.run.support_rules_version)==2:
+		data.run.support_runtime.reserved_cash=ShopSupportRules.future_reservation(data.run,id)
+		data.run.support_runtime.previous_family=ShopCatalog.item(id).family
 	if ShopCatalog.item(id).consumable: ShopRunState.remove_copy(data.run,id)
 	data.run.last_sale = {"id":id,"total":quote.total,"taste":quote.taste,"perfect":quote.perfect}
 	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
@@ -192,10 +196,7 @@ func next_day(seq: int) -> bool:
 	if condition.id in ["hype","shortage"]:
 		var families: Array = ShopCatalog.FAMILIES.keys()
 		data.run.condition.family = families[rng.randi_range(0,families.size()-1)]
-	var ids: Array = []
-	for support in ShopCatalog.supports.daily:
-		if not support.id in data.run.supports: ids.append(support.id)
-	data.run.support_offers = ShopOffers.sample_unique(ids,3,rng)
+	data.run.support_offers = ShopSupportOffers.daily(data.run,rng)
 	data.run.phase = "DAY_START"
 	_commit(); return true
 
@@ -207,12 +208,13 @@ func abandon(seq: int) -> bool:
 		data.run.schedule = ShopCustomerSchedule.create(rng)
 		data.run.day_baseline = data.run.stats.duplicate(true)
 		data.run.day_baseline.cash = data.run.cash
+	data.run.support_offers=[]
 	_finish(true); _commit(); return true
 
 func _finish(abandoned: bool) -> void:
 	ShopManagement.normal_mode(data.run)
 	data.run.phase = "RESULT"; data.run.abandoned = abandoned
-	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
+	data.run.result = {"support_snapshot":ShopSupportRules.snapshot(data.run),"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
 	var found: bool = false
 	for record in data.profile.records:
 		if record.id == data.run.id: found = true
@@ -240,7 +242,7 @@ func feedback_events(before: Dictionary, after: Dictionary) -> Array:
 	var events: Array=[]
 	var current: Dictionary=ShopCatalog.customers[before.schedule[int(before.customer_index)]]
 	for row in ShopPreview.compare(before,after,current):
-		if row.kind in ["condition","loss","stack_loss"]: events.append(row)
+		if row.kind in ["condition","support_condition","loss","stack_loss"]: events.append(row)
 	var ids: Array=after.stacks.keys(); ids.sort()
 	for id in ids:
 		var growth: int=int(after.stacks[id])-int(before.stacks.get(id,0))

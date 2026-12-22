@@ -38,7 +38,8 @@ static func selection(v: Control) -> void:
 			lines.append("수령 %sG · %s · 상세" % [v._money(quote.total),"1개 소모" if item.consumable else "반복 판매"])
 			var risks: Array=ShopPreview.sale_risks(run,id,v.game.customer())
 			if not risks.is_empty(): lines.append_array(ShopPreview.summary(risks))
-			elif quote.future: lines.append("다음 판매 기본가 +%dG 예약" % quote.future)
+			elif quote.future or quote.future_cash: lines.append("다음 판매 예약 · 기본 +%dG / 고정 +%dG" % [quote.future,quote.future_cash])
+			elif quote.support_cash or quote.reserved_cash: lines.append("지원 +%dG · 포장 예약 +%dG 포함" % [quote.support_cash,quote.reserved_cash])
 			else: lines.append(ShopInsights.short_effect(run,id))
 		else:
 			var impact: Dictionary=ShopPreview.buy(run,id,v.game.customer())
@@ -91,6 +92,7 @@ static func detail(v: Control,id: String,selling: bool,back: Callable = Callable
 	var q: Dictionary=ShopPrices.sale(v.game.run(),id,v.game.customer())
 	for reason in q.reasons:
 		if not str(reason).begins_with("적중 추가금"): body.add_child(v._wrap(reason,26,v.MUTED))
-	body.add_child(v._wrap("모든 배율 적용 후 한 번 반올림: %dG\n적중 추가금 +%dG\n최종 수령 %sG" % [q.price,q.bonus,v._money(q.total)],28,v.GOLD))
+	body.add_child(v._wrap("기존 배율·반올림 %dG\n지원·예약 고정 추가 +%dG\n적중 추가금 +%dG\n최종 수령 %sG" % [q.market_price,q.support_cash+q.reserved_cash,q.bonus,v._money(q.total)],28,v.GOLD))
 	if q.future: body.add_child(v._wrap("다음 판매 기본가에 +%dG 예약" % q.future))
+	if q.future_cash: body.add_child(v._wrap("다음 실제 판매에 고정 +%dG 예약 · 배율로 증폭하지 않아요." % q.future_cash))
 	for risk in ShopPreview.sale_risks(v.game.run(),id,v.game.customer()): body.add_child(v._wrap(risk.text+" (보유 효과 비교)",26,v.RED))

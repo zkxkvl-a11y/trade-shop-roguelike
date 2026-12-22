@@ -59,6 +59,25 @@ static func compare(before: Dictionary, after: Dictionary, customer: Dictionary,
 		if old_rate != new_rate:
 			var event: String = str(item.effects.growth.event)
 			rows.append(entry("growth",id,"%s · %s %d→%d" % [item.name,"손님당" if event=="customer_start" else "적중 때",old_rate,new_rate],new_rate-old_rate,30))
+	if not final_purchase:
+		for id in ids:
+			var old_copy: int=ShopSupportRules.copy_growth(before,id)
+			var new_copy: int=ShopSupportRules.copy_growth(after,id)
+			if old_copy!=new_copy: rows.append(entry("support_condition",id,"필사 장부 · %s 적중 성장 %d→%d" % [ShopCatalog.item(id).name,old_copy,new_copy],new_copy-old_copy,12))
+		for support in ["stock_bundle","gem_display","variety_sign"]:
+			for id in ids:
+				var old_amount: int=0
+				var new_amount: int=0
+				if before.inventory.has(id):
+					for row in ShopSupportRules.sale_extras(before,id).rows:
+						if row.id==support: old_amount=row.amount
+				if after.inventory.has(id):
+					for row in ShopSupportRules.sale_extras(after,id).rows:
+						if row.id==support: new_amount=row.amount
+				if old_amount!=new_amount: rows.append(entry("support_condition",id,"%s · %s +%d→+%dG" % [ShopCatalog.support(support).name,ShopCatalog.item(id).name,old_amount,new_amount],new_amount-old_amount,12))
+	var safe_before: int=ShopSupportRules.safe_cash(before)
+	var safe_after: int=ShopSupportRules.safe_cash(after)
+	if safe_before!=safe_after: rows.append(entry("safe_cash","","금고 · 현재 현금 가정 마감 %d→%dG" % [safe_before,safe_after],safe_after-safe_before,24))
 	var day_before: int = ShopEffects.day_cash(before)
 	var day_after: int = ShopEffects.day_cash(after)
 	if day_before != day_after:

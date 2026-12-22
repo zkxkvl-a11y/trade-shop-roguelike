@@ -42,8 +42,13 @@ static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionar
 	var bonus: int = 0
 	if perfect:
 		bonus = int(effect.get("perfect_cash", 0)) + (100 if "perfect_bonus" in run.supports else 0)
+	var market_price: int=price
+	var extras: Dictionary=ShopSupportRules.sale_extras(run,id)
+	for row in extras.rows: reasons.append("%s +%dG" % [ShopCatalog.support(row.id).name,row.amount])
+	if extras.reserved: reasons.append("이전 포장 예약 +%dG" % extras.reserved)
+	price+=int(extras.amount)+int(extras.reserved)
 	if bonus: reasons.append("적중 추가금 +%dG" % bonus)
-	return {"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
+	return {"market_price":market_price,"support_cash":extras.amount,"support_rows":extras.rows,"reserved_cash":extras.reserved,"future_cash":ShopSupportRules.future_reservation(run,id),"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
 
 static func buy(run: Dictionary, id: String) -> int:
 	var item: Dictionary = ShopCatalog.item(id)

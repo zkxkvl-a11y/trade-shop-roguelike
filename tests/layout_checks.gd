@@ -18,7 +18,7 @@ func capture(scene: Control,size: Vector2i,logical: Vector2i,name: String) -> vo
  var rect: Rect2=container.get_global_rect()
  if rect.position.y < -1 or rect.end.y>logical.y+1 or rect.position.x< -1 or rect.end.x>logical.x+1:
   failures+=1;push_error("LAYOUT %s %s content=%s canvas=%s" % [size,name,rect,logical])
- for node in scene.content.find_children("Offer_*","Button",true,false)+scene.content.find_children("SelectionSummary","Button",true,false):
+ for node in scene.content.find_children("Offer_*","Button",true,false)+scene.content.find_children("SelectionSummary","Button",true,false)+scene.content.find_children("Support_*","Button",true,false):
   for label in node.find_children("*","Label",true,false):
    var lr: Rect2=label.get_global_rect()
    if lr.end.y>node.get_global_rect().end.y+1 or lr.end.x>node.get_global_rect().end.x+1:
@@ -45,6 +45,9 @@ func check_layout() -> void:
    run.result={"success":false,"cash":1234,"stats":run.stats,"ledger":ShopLedger.blank(true)}
    run.support_offers=["start_melee","start_magic","start_ranged"] if phase=="INITIAL_SUPPORT" else ["perfect_bonus","discount","capacity"]
    scene._render();await capture(scene,size,logical,phase)
+   if phase=="INITIAL_SUPPORT":
+    scene.selected_support="start_ranged";scene._render();await capture(scene,size,logical,"INITIAL_SUPPORT_SELECTED")
+    scene.selected_support="";scene.support_scroll_position=0
   var run: Dictionary=scene.game.run();scene.on_home=false;run.phase="SELL";scene.selected=run.sale_offers[0];scene._render();await capture(scene,size,logical,"SELL_SELECTED")
   run.phase="BUY";scene.selected="guild_sword";scene._render();await capture(scene,size,logical,"BUY_SELECTED")
   scene._item_detail("guild_sword",false);await capture(scene,size,logical,"ITEM_DETAIL");scene._close_modal()
@@ -84,6 +87,29 @@ func check_layout() -> void:
   scene._render();await capture(scene,size,logical,"MG_DAY_END_FULL")
   ShopManagementView.expenses(scene,run.day_summary,run.day_summary.service_stats);await capture(scene,size,logical,"MG_EXPENSES")
   scene._close_modal()
+  # PATCH 04: static support selection, chain, impact and historical records.
+  scene.game.data=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/support-save.json"));run=scene.game.run();scene.selected_support="";scene.support_scroll_position=0;scene._render()
+  await capture(scene,size,logical,"P4_DAY_START")
+  var frozen: String=JSON.stringify(scene.game.data)
+  var confirm: Button=scene.content.find_child("ConfirmSupport",true,false)
+  if not confirm.disabled:failures+=1;push_error("Support confirmation needs explicit selection")
+  var candidate: Button=scene.content.find_child("Support_life_chain",true,false);candidate.pressed.emit()
+  await capture(scene,size,logical,"P4_DAY_SELECTED")
+  confirm=scene.content.find_child("ConfirmSupport",true,false)
+  if confirm.disabled or frozen!=JSON.stringify(scene.game.data):failures+=1;push_error("Support inspection mutated state or failed selection")
+  scene.support_scroll.scroll_vertical=99999;await process_frame;await process_frame
+  await capture(scene,size,logical,"P4_SUPPORT_SCROLLED")
+  var third: Button=scene.content.find_child("Support_stock_bundle",true,false)
+  if not scene.support_scroll.get_global_rect().intersects(third.get_global_rect()):failures+=1;push_error("Last support must be reachable by scrolling")
+  run.support_offers=["perfect_copy","consumable_wrap","variety_sign"];run.inventory={"growth_staff":3,"cosmic_staff":1,"fire_arrow":3,"iron_bolt":1,"violet_elixir":1,"health_potion":1,"wood_shield":1};scene.selected_support="perfect_copy";scene.support_scroll_position=0;scene._render();await capture(scene,size,logical,"P4_LONG_SUPPORT")
+  scene.game.data=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/support-chain-save.json"));run=scene.game.run();scene.selected="fire_arrow";scene._render();await capture(scene,size,logical,"P4_CHAIN")
+  scene._item_detail("fire_arrow",true);await capture(scene,size,logical,"P4_CHAIN_DETAIL");scene._close_modal()
+  run.phase="BUY";run.supports=["stock_bundle","gem_display","variety_sign","cash_safe"];run.cash=1050;run.inventory={"apprentice_sword":2,"wood_shield":1,"ember_wand":1,"training_bow":1,"health_potion":1,"pebble_charm":1,"tri_crystal":1,"amber":1,"honey_bottle":1,"branch_wand":1};scene.selected="";scene._render();await capture(scene,size,logical,"P4_BUY")
+  ShopManagementView.clear_confirm(scene,"pebble_charm",run.action_seq);await capture(scene,size,logical,"P4_CLEAR_MULTI");scene._close_modal()
+  ShopManagementView.order_confirm(scene,"melee",run.action_seq);await capture(scene,size,logical,"P4_SAFE_ORDER");scene._close_modal()
+  scene._inventory();await capture(scene,size,logical,"P4_FOUR_SUPPORTS");scene._close_modal()
+  var body: VBoxContainer=scene._popup("선택한 지원");ShopSupportView.record(scene,body,{"initial_support":"start_magic","supports":run.supports});await capture(scene,size,logical,"P4_SUPPORT_RECORD");scene._close_modal()
+  body=scene._popup("이전 지원 기록");ShopSupportView.record(scene,body,null);await capture(scene,size,logical,"P4_UNKNOWN_RECORD");scene._close_modal()
  DirAccess.make_dir_recursive_absolute("res://build")
  var output=FileAccess.open("res://build/layout_geometry.json",FileAccess.WRITE);output.store_string(JSON.stringify(geometry));output.close()
  if failures==0:print("LAYOUT_CHECKS_PASS: %d static screen fixtures; CSS text/touch and modal bounds; no automated playthrough" % fixtures)

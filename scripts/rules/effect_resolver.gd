@@ -33,6 +33,11 @@ static func trigger(run: Dictionary, event: String) -> void:
 			var amount: int = growth_rate(run,id)
 			run.stacks[id] = int(run.stacks.get(id, 0)) + amount
 
+	if event=="perfect":
+		for id in run.inventory:
+			var extra: int=ShopSupportRules.copy_growth(run,id)
+			if extra: run.stacks[id]=int(run.stacks.get(id,0))+extra
+
 static func growth_rate(run: Dictionary, id: String) -> int:
 	if not run.inventory.has(id): return 0
 	var rule: Dictionary = ShopCatalog.item(id).effects.get("growth",{})
@@ -48,7 +53,7 @@ static func condition(run: Dictionary, id: String) -> Dictionary:
 	return {"count":count,"required":int(rule.min),"active":count>=int(rule.min),"percent":int(rule.percent),"rule":rule}
 
 static func day_cash(run: Dictionary) -> int:
-	var amount: int = 350 if "day_bonus" in run.supports else 0
+	var amount: int = (350 if "day_bonus" in run.supports else 0)+ShopSupportRules.safe_cash(run)
 	for id in run.inventory:
 		amount += int(ShopCatalog.item(id).effects.get("day_cash", 0)) * int(run.inventory[id])
 	return amount
