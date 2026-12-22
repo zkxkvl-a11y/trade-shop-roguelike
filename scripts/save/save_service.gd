@@ -27,7 +27,7 @@ func load_data() -> Dictionary:
 	if raw.is_empty(): return blank()
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
-		var original = JSON.parse_string(raw)
+		var original = normalize(JSON.parse_string(raw))
 		if original is Dictionary and original.get("schema_version",0) in [1,2]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))

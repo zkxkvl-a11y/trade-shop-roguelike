@@ -23,6 +23,17 @@ func old_v2(data: Dictionary) -> Dictionary:
 func write_fixture(path: String,data: Dictionary) -> void:
  DirAccess.make_dir_recursive_absolute("res://build")
  var file=FileAccess.open(path,FileAccess.WRITE);file.store_string(JSON.stringify(data));file.close()
+class MemorySave extends ShopSaveService:
+ var raw: String=""
+ var backup_raw: String=""
+ var writes: int=0
+ var fail_write: bool=false
+ func _read(key: String) -> String: return raw if key==PRIMARY else backup_raw
+ func save_data(data: Dictionary) -> bool:
+  if fail_write: last_error="자동 저장 실패";return false
+  if not validate(data).is_empty():return false
+  writes+=1;backup_raw=raw;raw=JSON.stringify(data);return true
+
 func _initialize() -> void:
  ShopCatalog.initialize()
  var game=fixture();var run: Dictionary=game.run()
@@ -168,5 +179,14 @@ func _initialize() -> void:
  expect(not game.import_backup(JSON.stringify(bad)).is_empty() and JSON.stringify(game.data)==snapshot,"reject corrupt v2 before migration")
  game.place_order("melee",game.run().action_seq);bad=game.data.duplicate(true);bad.run.buy_offers=["growth_staff"]
  expect(not ShopSaveService.validate(bad).is_empty(),"reject out of family ordered save")
+ # Actual load_data must persist migrations, not only return an upgraded in-memory value.
+ for old in [JSON.parse_string(FileAccess.get_file_as_string("res://build/legacy-save.json")),old_v2(fixture().data)]:
+  var saver=MemorySave.new();saver.raw=JSON.stringify(old);var original: String=saver.raw
+  var loaded: Dictionary=saver.load_data()
+  expect(loaded.schema_version==3 and ShopSaveService.validate(loaded).is_empty(),"load legacy returns valid v3")
+  expect(saver.writes==1 and JSON.parse_string(saver.raw).schema_version==3,"load automatically persists v3 from JSON number")
+  expect(saver.backup_raw==original and loaded.run.action_seq==int(old.run.action_seq),"load preserves raw backup and sequence")
+  saver=MemorySave.new();saver.raw=original;saver.fail_write=true;saver.load_data()
+  expect(not saver.last_error.is_empty() and saver.raw==original and saver.writes==0,"migration write failure keeps original and reports error")
  if failures==0:print("PATCH03_CHECKS_PASS: %d fixed-state assertions; no full playthrough" % checks)
  quit(1 if failures else 0)
