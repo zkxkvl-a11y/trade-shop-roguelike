@@ -39,6 +39,9 @@ func _initialize() -> void:
  var moon: Array=impact.entries.filter(func(e):return e.kind=="price" and e.id=="moon_book")
  expect(impact.cash_after==910 and moon[0].before==455 and moon[0].after==420,"cash threshold loss")
  expect(impact.entries.any(func(e):return e.kind=="discount"),"purchase discount effect shown")
+ run.buy_offers=["linen_bandage","health_potion"]
+ impact=ShopPreview.buy(run,"linen_bandage",MAGIC_NEUTRAL)
+ expect(impact.buy_prices.any(func(e):return e.id=="health_potion" and e.before==120 and e.after==112),"actual later price reflects new discount")
  var rows: Array=[ShopPreview.entry("condition","a","좋아짐",1,1),ShopPreview.entry("condition","b","좋아짐2",1,1),ShopPreview.entry("price","c","나빠짐",-10,20)]
  expect("불리한" in " ".join(ShopPreview.summary(rows)),"negative effects cannot disappear behind positives")
  run.inventory={"training_bow":1,"fire_arrow":1};run.cash=1000

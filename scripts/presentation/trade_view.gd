@@ -75,6 +75,10 @@ static func impact_details(v: Control,body: VBoxContainer,id: String,replacement
 		var text: String=e.text
 		if e.kind=="price": text="%s: %d→%dG" % [ShopCatalog.item(e.id).name,e.before,e.after]
 		body.add_child(v._wrap(text,26,v.RED if int(e.delta)<0 else v.GREEN))
+	if not p.buy_prices.is_empty():
+		body.add_child(v._wrap("같은 매물이 다시 나올 때의 가격 비교\n당일 조건 유지 가정 · 재등장 보장 아님",26,v.MUTED))
+		for change in p.buy_prices:
+			body.add_child(v._wrap("%s 매입 %d→%dG" % [ShopCatalog.item(change.id).name,change.before,change.after],26,v.GREEN if change.after<change.before else v.RED))
 	body.add_child(v._wrap("정액 할인 뒤 비율·최저가를 적용해요. 성장량은 이후 해당 이벤트마다, 정산은 보유를 유지할 때 적용돼요.",26,v.MUTED))
 
 static func detail(v: Control,id: String,selling: bool,back: Callable = Callable()) -> void:
