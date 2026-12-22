@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const geometry = JSON.parse(fs.readFileSync('build/layout_geometry.json','utf8'));
-const server=spawn('python3',['-m','http.server','8765','--directory','build/web'],{stdio:'ignore'});
+const baseUrl=process.env.SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
+const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.server','8765','--directory','build/web'],{stdio:'ignore'});
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
@@ -20,7 +21,11 @@ const server=spawn('python3',['-m','http.server','8765','--directory','build/web
   await page.mouse.click(box.x+target.x/f.canvas[0]*box.width,box.y+target.y/f.canvas[1]*box.height);
   await page.waitForTimeout(380);
  };
- await page.goto('http://127.0.0.1:8765/');await ready();
+ const versionResponse=await page.request.get(new URL('version.json',baseUrl).href);
+ assert.equal(versionResponse.status(),200,'deployed version must be reachable');
+ const deployedVersion=await versionResponse.json();
+ if(process.env.EXPECTED_COMMIT) assert.equal(deployedVersion.commit,process.env.EXPECTED_COMMIT,'public commit must match verified main');
+ await page.goto(baseUrl);await ready();
  await page.screenshot({path:'build/screenshots/01-home-360x800.png'});
  await click('HOME',b=>b.text==='가게 열기');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.run.phase==='INITIAL_SUPPORT');
@@ -60,7 +65,7 @@ const server=spawn('python3',['-m','http.server','8765','--directory','build/web
   await page.screenshot({path:`build/screenshots/06-layout-${width}x${height}.png`});
  }
  assert.deepEqual(errors,[],'Web runtime errors');
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
- console.log('WEB_SMOKE_PASS: first sale/purchase, two reloads, four viewport screenshots');
- await browser.close();server.kill();
-})().catch(e=>{console.error(e);server.kill();process.exit(1)});
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',url:baseUrl,commit:deployedVersion.commit,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, two reloads, four viewport screenshots');
+ await browser.close();server?.kill();
+})().catch(e=>{console.error(e);server?.kill();process.exit(1)});
