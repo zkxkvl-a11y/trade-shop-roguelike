@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":4,"game_version":"0.4.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":4,"game_version":"0.5.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -104,6 +104,7 @@ static func _validate_base(data: Variant, expected_schema: int = 2) -> String:
 		if not valid_result(record): return "결과 기록"
 	for key in ["sound", "fast"]:
 		if not data.settings.get(key, null) is bool: return "설정 값"
+	if data.settings.has("reduce_motion") and not data.settings.reduce_motion is bool: return "설정 값"
 	var run: Dictionary = data.run
 	if run.is_empty(): return ""
 	for key in ["id","phase","rng_state","initial_support"]:

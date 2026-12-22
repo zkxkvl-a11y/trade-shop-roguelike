@@ -6,6 +6,9 @@ var data: Dictionary
 var saver: ShopSaveService
 var rng = RandomNumberGenerator.new()
 var last_feedback: Dictionary = {}
+# Ephemeral action snapshots; never serialized and never used to calculate rules.
+var last_presentation: Dictionary = {}
+var last_closing_rows: Array=[]
 var persist_enabled: bool = true
 
 func _init(use_persistence: bool = true) -> void:
@@ -34,6 +37,7 @@ func discover(id: String) -> void:
 	if not id in data.profile.discovered: data.profile.discovered.append(id)
 
 func start(seed_value: int = -1) -> void:
+	last_presentation = {}
 	if seed_value == -1:
 		rng.randomize(); seed_value = rng.randi()
 	data.run = ShopRunState.new_run(seed_value)
@@ -49,6 +53,7 @@ func _allowed(seq: int, phases: Array) -> bool:
 func choose_support(id: String, seq: int) -> bool:
 	if not _allowed(seq,["INITIAL_SUPPORT","DAY_START"]) or not id in data.run.support_offers: return false
 	_random_restore()
+	var before: Dictionary = data.run.duplicate(true)
 	var support: Dictionary = ShopCatalog.support(id)
 	if data.run.phase == "INITIAL_SUPPORT":
 		data.run.initial_support = id
@@ -56,7 +61,9 @@ func choose_support(id: String, seq: int) -> bool:
 		for item_id in support.items: ShopRunState.add_copy(data.run,item_id)
 	else: data.run.supports.append(id)
 	data.run.support_offers = []
+	var transaction: Dictionary = data.run.duplicate(true)
 	_begin_day()
+	_present("support",before,transaction,{"support":id})
 	_commit(); return true
 
 func _begin_day() -> void:
@@ -102,6 +109,7 @@ func sell(id: String, seq: int) -> bool:
 	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
 	data.run.phase = "BUY"
 	data.run.buy_offers = ShopOffers.buy(data.run,rng)
+	_present("sale",before,data.run,{"item":id,"quote":quote})
 	_commit(); return true
 
 func buy(id: String, seq: int, replacement: String = "") -> bool:
@@ -120,8 +128,10 @@ func buy(id: String, seq: int, replacement: String = "") -> bool:
 	data.run.cash -= price; data.run.stats.buys += price
 	discover(id)
 	data.settings.buy_hint_seen=true
+	var transaction: Dictionary=data.run.duplicate(true)
 	_end_customer()
 	last_feedback = {"text":"%s 입고 −%dG" % [ShopCatalog.item(id).name,price],"kind":"tap","item":id,"events":feedback_events(before,data.run)}
+	_present("buy",before,transaction,{"item":id,"replacement":replacement,"cost":price})
 	_commit(); return true
 
 func skip_buy(seq: int) -> bool:
@@ -130,6 +140,7 @@ func skip_buy(seq: int) -> bool:
 	data.settings.buy_hint_seen=true
 	_random_restore(); _end_customer()
 	last_feedback={"text":"영업 마감" if data.run.phase in ["DAY_END","RESULT"] else "다음 손님","kind":"tap","events":feedback_events(before,data.run)}
+	_present("skip",before,before)
 	_commit(); return true
 
 func reroll(seq: int) -> bool:
@@ -137,16 +148,19 @@ func reroll(seq: int) -> bool:
 	var key: String = "sale_rerolls" if data.run.phase == "SELL" else "buy_rerolls"
 	var price: int = ShopPrices.reroll(data.run)
 	if int(data.run[key]) <= 0 or int(data.run.cash) < price: return false
+	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	data.run.cash -= price; data.run.stats.rerolls += price; data.run[key] -= 1
 	if data.run.phase == "SELL": data.run.sale_offers = ShopOffers.sale(data.run,rng)
 	elif data.run.management.offer_mode=="ordered": data.run.buy_offers=ShopOffers.ordered(data.run,data.run.management.offer_family,rng)
 	else: data.run.buy_offers = ShopOffers.buy(data.run,rng)
 	last_feedback = {"text":"후보 재입고 −%dG" % price,"kind":"tap"}
+	_present("reroll",before,data.run,{"cost":price})
 	_commit(); return true
 
 func place_order(family: String, seq: int) -> bool:
 	if not _allowed(seq,["BUY"]) or not ShopManagement.order_error(data.run,family).is_empty(): return false
+	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	var offers: Array=ShopOffers.ordered(data.run,family,rng)
 	var cost: int=ShopManagement.order_fee(data.run)
@@ -156,6 +170,7 @@ func place_order(family: String, seq: int) -> bool:
 	data.run.buy_offers=offers
 	ShopManagement.record(data.run,"order",cost)
 	last_feedback={"text":"%s 발주 −%dG" % [ShopCatalog.FAMILIES[family],cost],"kind":"tap"}
+	_present("order",before,data.run,{"family":family,"cost":cost})
 	_commit();return true
 
 func clear_stock(id: String, seq: int) -> bool:
@@ -167,6 +182,7 @@ func clear_stock(id: String, seq: int) -> bool:
 	data.run.management.clears_left=0
 	ShopManagement.record(data.run,"clear",ShopManagement.CLEAR_FEE)
 	last_feedback={"text":"%s 정리 −100G" % ShopCatalog.item(id).name,"kind":"tap","item":id,"events":feedback_events(before,data.run),"preserve_selection":true}
+	_present("clear",before,data.run,{"item":id,"cost":ShopManagement.CLEAR_FEE})
 	_commit();return true
 
 func _end_customer() -> void:
@@ -174,6 +190,9 @@ func _end_customer() -> void:
 	data.run.phase = "CUSTOMER_END"
 	if int(data.run.customer_index) == 9:
 		var bonus: int = ShopEffects.day_cash(data.run)
+		var safe: int=ShopSupportRules.safe_cash(data.run)
+		var daily: int=350 if "day_bonus" in data.run.supports else 0
+		last_closing_rows=[{"name":"금고","amount":safe},{"name":"지원","amount":daily},{"name":"상품","amount":bonus-safe-daily}]
 		data.run.cash += bonus; data.run.stats.bonuses += bonus
 		data.run.day_summary = {"cash":data.run.cash,"day_bonus":bonus,"change":int(data.run.cash)-int(data.run.day_baseline.cash)}
 		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
@@ -188,6 +207,7 @@ func _end_customer() -> void:
 
 func next_day(seq: int) -> bool:
 	if not _allowed(seq,["DAY_END"]) or int(data.run.day) >= 5: return false
+	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	data.run.day += 1
 	data.run.management=ShopManagement.state(int(data.run.day))
@@ -198,10 +218,12 @@ func next_day(seq: int) -> bool:
 		data.run.condition.family = families[rng.randi_range(0,families.size()-1)]
 	data.run.support_offers = ShopSupportOffers.daily(data.run,rng)
 	data.run.phase = "DAY_START"
+	_present("day",before,data.run)
 	_commit(); return true
 
 func abandon(seq: int) -> bool:
 	if data.run.is_empty() or int(data.run.action_seq) != seq or data.run.phase == "RESULT": return false
+	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	# An initial-support abandonment still has a valid schedule for the result schema.
 	if data.run.schedule.is_empty():
@@ -209,7 +231,9 @@ func abandon(seq: int) -> bool:
 		data.run.day_baseline = data.run.stats.duplicate(true)
 		data.run.day_baseline.cash = data.run.cash
 	data.run.support_offers=[]
-	_finish(true); _commit(); return true
+	_finish(true)
+	_present("abandon",before,data.run)
+	_commit(); return true
 
 func _finish(abandoned: bool) -> void:
 	ShopManagement.normal_mode(data.run)
@@ -224,7 +248,7 @@ func _finish(abandoned: bool) -> void:
 		if not abandoned: data.profile.best = maxi(int(data.profile.best),int(data.run.cash))
 
 func setting(key: String, value: bool) -> void:
-	if key not in ["sound","fast"]: return
+	if key not in ["sound","fast","reduce_motion"]: return
 	data.settings[key] = value
 	if persist_enabled: saver.save_data(data)
 
@@ -235,6 +259,7 @@ func import_backup(raw: String) -> String:
 	if not error.is_empty(): return "가져올 수 없어요: " + error
 	if persist_enabled and not saver.save_data(parsed): return saver.last_error
 	data = parsed
+	last_presentation = {}
 	changed.emit(); return ""
 
 
@@ -248,3 +273,8 @@ func feedback_events(before: Dictionary, after: Dictionary) -> Array:
 		var growth: int=int(after.stacks[id])-int(before.stacks.get(id,0))
 		if growth>0: events.append(ShopPreview.entry("stack",id,"%s 축적 +%d" % [ShopCatalog.item(id).name,growth],growth))
 	return events
+
+
+func _present(action: String, before: Dictionary, transaction: Dictionary, details: Dictionary = {}) -> void:
+	if action in ["buy","skip"] and data.run.phase in ["DAY_END","RESULT"]: details["closing_rows"]=last_closing_rows.duplicate(true)
+	last_presentation = {"action":action,"before":before.duplicate(true),"transaction":transaction.duplicate(true),"after":data.run.duplicate(true),"details":details.duplicate(true),"seq":int(data.run.action_seq)+1,"run_id":data.run.id}
