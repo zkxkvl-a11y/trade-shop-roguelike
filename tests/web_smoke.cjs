@@ -16,6 +16,8 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  const ready=async()=>{await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  const click=async(phase,predicate,size='360x800',targetPage=page)=>{
+  // Godot applies canvas resize on its next frame; wait for both layout and rendering.
+  await targetPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const f=geometry[size][phase]; const target=f.buttons.find(predicate); assert(target,'UI target '+phase);
   const box=await targetPage.locator('#canvas').boundingBox();
   await targetPage.mouse.click(box.x+target.x/f.canvas[0]*box.width,box.y+target.y/f.canvas[1]*box.height);
@@ -128,6 +130,8 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  for(const id of ordered.run.buy_offers)assert.equal(items.find(x=>x.id===id).family,'melee');
  await mg.reload();await mgReady();assert.deepEqual(await mgSaved(),ordered,'ordered offers and RNG survive reload');
  await mg.setViewportSize({width:360,height:800});
+ await mg.waitForTimeout(250);
+ await mg.screenshot({path:'build/screenshots/10-ordered-restored.png'});
  await click('HOME',b=>b.text==='가게 열기','360x800',mg);
  await click('MG_BUY',b=>b.name.startsWith('Offer_'),'360x800',mg);
  await click('MG_BUY',b=>b.text.startsWith('보유·관리'),'360x800',mg);
