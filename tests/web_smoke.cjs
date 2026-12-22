@@ -6,6 +6,9 @@ const { spawn } = require('node:child_process');
 const geometry = JSON.parse(fs.readFileSync('build/layout_geometry.json','utf8'));
 const baseUrl=process.env.SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
 const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.server','8765','--directory','build/web'],{stdio:'ignore'});
+let currentStage='launch',currentPage=null;
+const stage=name=>{currentStage=name;console.log('WEB_SMOKE_STAGE:',name)};
+const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},180000);
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
@@ -13,10 +16,11 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))errors.push(m.text())});
  fs.mkdirSync('build/screenshots',{recursive:true});
- const ready=async()=>{await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
+ const ready=async()=>{stage('main ready');currentPage=page;await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  const click=async(phase,predicate,size='360x800',targetPage=page)=>{
   // Headless background tabs can suspend requestAnimationFrame; keep the UI wait bounded.
+  stage('click '+phase+' '+size);currentPage=targetPage;
   await targetPage.bringToFront();
   await targetPage.waitForTimeout(100);
   const f=geometry[size][phase]; const target=f.buttons.find(predicate); assert(target,'UI target '+phase);
@@ -38,6 +42,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  assert.deepEqual(await saved(),beforeSupport,'support inspection does not commit');
  await click('INITIAL_SUPPORT',b=>b.name==='ConfirmSupport');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.phase==='SELL');
+ stage('initial support committed');
  const before=await saved();
  await page.screenshot({path:'build/screenshots/03-sell-360x800.png'});
  await click('SELL',b=>b.name.startsWith('Offer_'));
@@ -86,6 +91,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  }
  assert.deepEqual(errors,[],'Web runtime errors');
  // Load one old saved state; do not play additional transactions.
+ stage('v1 migration');
  const legacy=JSON.parse(fs.readFileSync('build/legacy-save.json','utf8'));
  const legacyPage=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
  const legacyErrors=[];legacyPage.on('pageerror',e=>legacyErrors.push(String(e)));
@@ -105,11 +111,12 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  assert.deepEqual(legacyErrors,[],'migration runtime errors');
  await legacyPage.close();
  // One fixed day-two v2 snapshot, one order and one clear. No additional trade/run.
+ stage('v2 management');
  const oldV2=JSON.parse(fs.readFileSync('build/legacy-v2-save.json','utf8'));
  const mg=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
  const mgErrors=[];mg.on('pageerror',e=>mgErrors.push(String(e)));
  mg.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))mgErrors.push(m.text())});
- const mgReady=async()=>{await mg.locator('#status').waitFor({state:'detached',timeout:60000});await mg.screenshot({path:'build/screenshots/08-management-home.png'})};
+ const mgReady=async()=>{stage('management ready');currentPage=mg;await mg.locator('#status').waitFor({state:'detached',timeout:60000});await mg.screenshot({path:'build/screenshots/08-management-home.png'})};
  const mgSaved=()=>mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  await mg.goto(baseUrl);await mgReady();
  await mg.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},oldV2);
@@ -149,10 +156,11 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  await mg.reload();await mgReady();assert.deepEqual(await mgSaved(),cleared,'cleared stock and usage survive reload');
  assert.deepEqual(mgErrors,[],'management runtime errors');await mg.close();
  // PATCH 04 fixed daily selection, v3 migration and one reserved consumable sale.
+ stage('p4 support');
  const p4=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
  const p4Errors=[];p4.on('pageerror',e=>p4Errors.push(String(e)));
  p4.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))p4Errors.push(m.text())});
- const p4Ready=async()=>{await p4.locator('#status').waitFor({state:'detached',timeout:60000});await p4.waitForTimeout(250)};
+ const p4Ready=async()=>{stage('support ready');currentPage=p4;await p4.locator('#status').waitFor({state:'detached',timeout:60000});await p4.waitForTimeout(250)};
  const p4Saved=()=>p4.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  const inject=async file=>{const data=JSON.parse(fs.readFileSync(file,'utf8'));await p4.evaluate(d=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(d));localStorage.removeItem('hanmok_shop_v1_backup')},data);await p4.reload();await p4Ready();return data};
  await p4.goto(baseUrl);await p4Ready();
@@ -169,6 +177,7 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  const upgradedV3=await p4Saved();assert.equal(upgradedV3.schema_version,4);assert.equal(upgradedV3.run.support_rules_version,1);
  for(const key of ['cash','phase','day','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger','management'])assert.deepEqual(upgradedV3.run[key],oldV3.run[key],'v3 preserved '+key);
  assert.deepEqual(await p4.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV3,'original v3 backup');
+ stage('p4 chain load');
  const chain=await inject('build/support-chain-save.json');
  assert.deepEqual(await p4Saved(),chain,'pending reservation load cannot reroll or pay');
  await click('HOME',b=>b.text==='가게 열기','360x800',p4);
@@ -190,5 +199,5 @@ const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.ser
  assert.deepEqual(p4Errors,[],'support Web runtime errors');await p4.close();
  fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
  console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports');
- await browser.close();server?.kill();
-})().catch(e=>{console.error(e);server?.kill();process.exit(1)});
+ clearTimeout(deadline);await browser.close();server?.kill();
+})().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});
