@@ -1,6 +1,7 @@
 extends SceneTree
 var failures: int=0
 var fixtures: int=0
+var geometry: Dictionary={}
 
 func _initialize() -> void: call_deferred("check_layout")
 
@@ -18,9 +19,12 @@ func check_layout() -> void:
 		if float(size.x)/size.y>540.0/960.0: logical=Vector2i(roundi(size.x*960.0/size.y),960)
 		root.size=logical
 		scene.size=logical
-		for phase in ["SELL","BUY","DAY_END","DAY_START","RESULT","INITIAL_SUPPORT"]:
+		var size_key: String="%dx%d" % [size.x,size.y]
+		geometry[size_key]={}
+		for phase in ["HOME","SELL","BUY","DAY_END","DAY_START","RESULT","INITIAL_SUPPORT"]:
 			var run=scene.game.run()
-			run.phase=phase
+			run.phase="RESULT" if phase=="HOME" else phase
+			scene.on_home=phase=="HOME"
 			run.buy_offers=["guild_sword","mechanical_crossbow","rainbow_crystal"]
 			run.sale_offers=["apprentice_sword","wood_shield","health_potion"]
 			run.day_summary={"change":1234,"day_bonus":140,"sales":1800,"buys":566,"rerolls":0,"bonuses":0,"perfect":4}
@@ -30,6 +34,11 @@ func check_layout() -> void:
 			await process_frame
 			await process_frame
 			fixtures+=1
+			var buttons: Array=[]
+			for button in scene.content.find_children("*","Button",true,false):
+				var r: Rect2=button.get_global_rect()
+				buttons.append({"name":str(button.name),"text":button.text,"x":r.get_center().x,"y":r.get_center().y})
+			geometry[size_key][phase]={"canvas":[scene.get_viewport_rect().size.x,scene.get_viewport_rect().size.y],"buttons":buttons}
 			var rect: Rect2=scene.content.get_global_rect()
 			if rect.position.y < -1 or rect.end.y > logical.y+1 or rect.position.x < -1 or rect.end.x > logical.x+1:
 				failures+=1; push_error("LAYOUT %s %s content=%s canvas=%s" % [size,phase,rect,logical])
@@ -38,6 +47,9 @@ func check_layout() -> void:
 					var lr: Rect2=label.get_global_rect()
 					if lr.end.y>node.get_global_rect().end.y+1 or lr.end.x>node.get_global_rect().end.x+1:
 						failures+=1; push_error("OFFER overflow %s %s %s" % [size,phase,label.text])
+	DirAccess.make_dir_recursive_absolute("res://build")
+	var output=FileAccess.open("res://build/layout_geometry.json",FileAccess.WRITE)
+	output.store_string(JSON.stringify(geometry)); output.close()
 	if failures==0: print("LAYOUT_CHECKS_PASS: %d static screen fixtures; no automated playthrough" % fixtures)
 	scene.queue_free()
 	await process_frame

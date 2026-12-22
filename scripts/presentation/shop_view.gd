@@ -169,6 +169,7 @@ func _support_screen() -> void:
 	for id in run.support_offers:
 		var support: Dictionary = ShopCatalog.support(id)
 		var b = _button("",func(): _act(func(): return game.choose_support(id,int(run.action_seq))),false,154)
+		b.name="Support_"+id
 		b.alignment=HORIZONTAL_ALIGNMENT_LEFT; content.add_child(b)
 		var margin = MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		margin.add_theme_constant_override("margin_left",10); margin.add_theme_constant_override("margin_right",10); margin.add_theme_constant_override("margin_top",10); margin.add_theme_constant_override("margin_bottom",10)
