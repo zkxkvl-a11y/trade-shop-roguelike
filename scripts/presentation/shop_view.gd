@@ -25,6 +25,11 @@ var modal_scroll: ScrollContainer
 var inventory_family: String = ""
 var inventory_order: int = 0
 var inventory_scroll: int = 0
+var modal_footer: HBoxContainer
+var management_tab: String = "inventory"
+var management_scroll: Dictionary = {"order":0,"clear":0}
+var selected_order_family: String = ""
+var selected_clear: String = ""
 
 func _ready() -> void:
 	regular_font = FontVariation.new(); regular_font.base_font = FONT; regular_font.variation_opentype = {2003265652:550.0}
@@ -120,7 +125,8 @@ func _render() -> void:
 		"RESULT": _result_screen()
 
 func _changed() -> void:
-	selected = ""; selected_replacement = ""
+	if not game.last_feedback.get("preserve_selection",false) or not selected in game.run().get("buy_offers",[]): selected = ""
+	selected_replacement = ""
 	feedback.settings = game.data.settings
 	_close_modal()
 	_render()
@@ -156,7 +162,7 @@ func _home() -> void:
 	var row = HBoxContainer.new(); content.add_child(row)
 	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
 		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 02 / v0.2.0" % _money(game.data.profile.best),24,MUTED)
+	var footer = _label("최고 현금 %sG  ·  PATCH 03 / v0.3.0" % _money(game.data.profile.best),24,MUTED)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
 
 func _new_game() -> void:
@@ -204,8 +210,10 @@ func _trade_screen() -> void:
 	if selling: person.add_child(_label("선호 %s · 기피 %s" % [ShopCatalog.FAMILIES[customer.like],ShopCatalog.FAMILIES[customer.dislike]],26,MUTED))
 	if selling and get_viewport_rect().size.y>=1180: person.add_child(_label(customer.line,26,MUTED))
 	var phase_row=HBoxContainer.new(); content.add_child(phase_row)
-	var title=_label("판매할 상품" if selling else "매입할 상품",28,GOLD); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; phase_row.add_child(title)
-	var inventory=_button("보유·조합 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
+	var title_text: String="판매할 상품" if selling else "매입할 상품"
+	if not selling and run.management.offer_mode=="ordered": title_text=ShopCatalog.FAMILIES[run.management.offer_family]+" 발주"
+	var title=_label(title_text,28,GOLD); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; phase_row.add_child(title)
+	var inventory=_button("보유·관리 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
 	inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=244; phase_row.add_child(inventory)
 	var offers: Array=run.sale_offers if selling else run.buy_offers
 	for id in offers: _item_row(id,selling,content)
@@ -245,12 +253,14 @@ func _popup(title: String, on_close: Callable = Callable()) -> VBoxContainer:
 	outer.add_child(_label(title,34,GOLD))
 	var scroll = ScrollContainer.new(); modal_scroll=scroll; scroll.custom_minimum_size=Vector2(472,minf(660,get_viewport_rect().size.y-210)); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; outer.add_child(scroll)
 	var body = VBoxContainer.new(); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation",12); scroll.add_child(body)
-	outer.add_child(_button("보유 목록으로" if on_close.is_valid() else "닫기",on_close if on_close.is_valid() else _close_modal,false,76))
+	modal_footer=HBoxContainer.new();outer.add_child(modal_footer)
+	var close_button=_button("보유 목록으로" if on_close.is_valid() else "닫기",on_close if on_close.is_valid() else _close_modal,false,76)
+	close_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;modal_footer.add_child(close_button)
 	return body
 
 func _close_modal() -> void:
 	if is_instance_valid(overlay): _clear(overlay)
-	modal = null; modal_scroll=null
+	modal = null; modal_scroll=null; modal_footer=null
 
 func _message(title: String, text: String) -> void:
 	var body = _popup(title); body.add_child(_wrap(text))
@@ -259,6 +269,7 @@ func _item_detail(id: String, selling: bool) -> void:
 	ShopTradeView.detail(self,id,selling)
 
 func _inventory() -> void:
+	management_tab="inventory"
 	ShopInventoryView.open(self)
 
 func _replacement(id: String, seq: int) -> void:
@@ -284,27 +295,27 @@ func _day_summary() -> void:
 	var box = _panel(content)
 	box.add_child(_label("%d일차 영업 마감" % run.day,40,GOLD))
 	box.add_child(_wrap("오늘 현금 변화 %s%dG" % ["+" if run.day_summary.change>=0 else "",run.day_summary.change],32))
-	_stats(box,run.day_summary)
+	_stats(box,run.day_summary,run.day_summary.get("service_stats",ShopManagement.stats()))
 	_ledger(box,run.day_summary.get("ledger",ShopLedger.blank(true)))
-	box.add_child(_wrap("하루 종료 보너스 %dG 포함\n상품은 내일도 그대로 남아요." % run.day_summary.day_bonus,26,GREEN))
+	box.add_child(_wrap("마감 보너스 %dG 포함" % run.day_summary.day_bonus,26,GREEN))
 	content.add_child(_button("내일 영업 준비",func(): _act(func(): return game.next_day(int(run.action_seq))),true))
 	content.add_child(_button("보유 조합 돌아보기",_inventory))
 
-func _stats(parent: Node, stats: Dictionary) -> void:
-	for entry in [["상품 판매",stats.get("sales",0)],["상품 매입",stats.get("buys",0)],["재입고 지출",stats.get("rerolls",0)],["추가 수익",stats.get("bonuses",0)]]:
+func _stats(parent: Node, stats: Dictionary, details: Dictionary = {}) -> void:
+	for entry in [["상품 판매",stats.get("sales",0)],["상품 매입",stats.get("buys",0)],["운영비",int(stats.get("rerolls",0))+int(stats.get("services",0))],["추가 수익",stats.get("bonuses",0)]]:
 		var row=HBoxContainer.new(); parent.add_child(row)
-		var name_label=_label(entry[0]); name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(name_label); row.add_child(_label("%s%sG" % ["−" if entry[0] in ["상품 매입","재입고 지출"] else "+",_money(entry[1])],28,GOLD))
-	parent.add_child(_label("세부 취향 적중 %d회" % stats.get("perfect",0),28,GREEN))
+		var name_label=_label(entry[0]); name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(name_label); row.add_child(_label("%s%sG" % ["−" if entry[0] in ["상품 매입","운영비"] else "+",_money(entry[1])],28,GOLD))
+	var detail_button: Button=_button("적중 %d회 · 운영비 상세" % stats.get("perfect",0),func(): ShopManagementView.expenses(self,stats,details),false,76)
+	detail_button.name="ExpenseDetails";parent.add_child(detail_button)
 
 func _result_screen() -> void:
 	var result: Dictionary = game.run().result
 	var box = _panel(content)
 	box.add_child(_label("한몫 해냈다!" if result.get("success",false) else "가게의 기록",38,GOLD))
-	box.add_child(_wrap("중도 마감 기록" if result.get("abandoned",false) else "5일 영업 완료 · 목표 달성" if result.get("success",false) else "5일 영업 완료 · 목표 미달",28))
+	box.add_child(_wrap("중도 마감 · 재고 미정산" if result.get("abandoned",false) else "목표 달성 · 재고 미정산" if result.get("success",false) else "목표 미달 · 재고 미정산",28))
 	box.add_child(_label("최종 현금 %sG" % _money(result.cash),38,CREAM))
-	_stats(box,result.stats)
+	_stats(box,result.stats,result.get("service_stats",ShopManagement.stats()))
 	_ledger(box,result.get("ledger",ShopLedger.blank(true)))
-	box.add_child(_wrap("상품은 자동 판매하지 않아요.",26,MUTED))
 	content.add_child(_button("다시 가게 열기",_new_game,true))
 	var row=HBoxContainer.new(); content.add_child(row)
 	var inventory=_button("마지막 조합",_inventory); inventory.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(inventory)
@@ -330,12 +341,12 @@ func _records() -> void:
 	for record in game.data.profile.records:
 		var box=_panel(body)
 		box.add_child(_label("%s · %sG" % ["중도 마감" if record.get("abandoned",false) else "목표 달성" if record.get("success",false) else "영업 완료",_money(record.cash)],30,GOLD))
-		_stats(box,record.stats)
+		_stats(box,record.stats,record.get("service_stats",ShopManagement.stats()))
 		_ledger(box,record.get("ledger",ShopLedger.blank(true)))
 
 func _settings() -> void:
 	var body=_popup("상점 메뉴")
-	body.add_child(_label("PATCH 02 · v0.2.0",26,MUTED))
+	body.add_child(_label("PATCH 03 · v0.3.0",26,MUTED))
 	body.add_child(_button("소리: " + ("켜짐" if game.data.settings.sound else "꺼짐"),func(): game.setting("sound",not game.data.settings.sound); feedback.settings=game.data.settings; _settings()))
 	body.add_child(_button("빠른 연출: " + ("켜짐" if game.data.settings.fast else "꺼짐"),func(): game.setting("fast",not game.data.settings.fast); feedback.settings=game.data.settings; _settings()))
 	body.add_child(_button("거래 방법 다시 보기",_help))

@@ -63,11 +63,13 @@ func _begin_day() -> void:
 	data.run.schedule = ShopCustomerSchedule.create(rng)
 	data.run.customer_index = 0
 	data.run.day_ledger = ShopLedger.blank(false,int(data.run.action_seq))
+	data.run.day_service_baseline = data.run.service_stats.duplicate(true)
 	data.run.day_baseline = data.run.stats.duplicate(true)
 	data.run.day_baseline.cash = data.run.cash
 	_enter_customer()
 
 func _enter_customer() -> void:
+	ShopManagement.normal_mode(data.run)
 	data.run.phase = "CUSTOMER_START"
 	ShopEffects.trigger(data.run,"customer_start")
 	data.run.sale_rerolls = 1; data.run.buy_rerolls = 1
@@ -134,17 +136,44 @@ func reroll(seq: int) -> bool:
 	_random_restore()
 	data.run.cash -= price; data.run.stats.rerolls += price; data.run[key] -= 1
 	if data.run.phase == "SELL": data.run.sale_offers = ShopOffers.sale(data.run,rng)
+	elif data.run.management.offer_mode=="ordered": data.run.buy_offers=ShopOffers.ordered(data.run,data.run.management.offer_family,rng)
 	else: data.run.buy_offers = ShopOffers.buy(data.run,rng)
 	last_feedback = {"text":"후보 재입고 −%dG" % price,"kind":"tap"}
 	_commit(); return true
 
+func place_order(family: String, seq: int) -> bool:
+	if not _allowed(seq,["BUY"]) or not ShopManagement.order_error(data.run,family).is_empty(): return false
+	_random_restore()
+	var offers: Array=ShopOffers.ordered(data.run,family,rng)
+	var cost: int=ShopManagement.order_fee(data.run)
+	data.run.cash-=cost
+	data.run.management.orders_left=0
+	data.run.management.offer_mode="ordered";data.run.management.offer_family=family
+	data.run.buy_offers=offers
+	ShopManagement.record(data.run,"order",cost)
+	last_feedback={"text":"%s 발주 −%dG" % [ShopCatalog.FAMILIES[family],cost],"kind":"tap"}
+	_commit();return true
+
+func clear_stock(id: String, seq: int) -> bool:
+	if not _allowed(seq,["BUY"]) or not ShopManagement.clear_error(data.run,id).is_empty(): return false
+	var before: Dictionary=data.run.duplicate(true)
+	_random_restore()
+	data.run.cash-=ShopManagement.CLEAR_FEE
+	ShopRunState.remove_copy(data.run,id)
+	data.run.management.clears_left=0
+	ShopManagement.record(data.run,"clear",ShopManagement.CLEAR_FEE)
+	last_feedback={"text":"%s 정리 −100G" % ShopCatalog.item(id).name,"kind":"tap","item":id,"events":feedback_events(before,data.run),"preserve_selection":true}
+	_commit();return true
+
 func _end_customer() -> void:
+	ShopManagement.normal_mode(data.run)
 	data.run.phase = "CUSTOMER_END"
 	if int(data.run.customer_index) == 9:
 		var bonus: int = ShopEffects.day_cash(data.run)
 		data.run.cash += bonus; data.run.stats.bonuses += bonus
 		data.run.day_summary = {"cash":data.run.cash,"day_bonus":bonus,"change":int(data.run.cash)-int(data.run.day_baseline.cash)}
 		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
+		data.run.day_summary.service_stats = ShopManagement.day_stats(data.run)
 		data.run.day_summary.ledger = data.run.day_ledger.duplicate(true)
 		data.run.phase = "DAY_END"
 		last_feedback = {"text":"%d일차 영업 마감" % int(data.run.day),"kind":"day"}
@@ -157,6 +186,7 @@ func next_day(seq: int) -> bool:
 	if not _allowed(seq,["DAY_END"]) or int(data.run.day) >= 5: return false
 	_random_restore()
 	data.run.day += 1
+	data.run.management=ShopManagement.state(int(data.run.day))
 	var condition: Dictionary = ShopCatalog.conditions[rng.randi_range(0,ShopCatalog.conditions.size()-1)]
 	data.run.condition = {"id":condition.id}
 	if condition.id in ["hype","shortage"]:
@@ -180,8 +210,9 @@ func abandon(seq: int) -> bool:
 	_finish(true); _commit(); return true
 
 func _finish(abandoned: bool) -> void:
+	ShopManagement.normal_mode(data.run)
 	data.run.phase = "RESULT"; data.run.abandoned = abandoned
-	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true)}
+	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
 	var found: bool = false
 	for record in data.profile.records:
 		if record.id == data.run.id: found = true

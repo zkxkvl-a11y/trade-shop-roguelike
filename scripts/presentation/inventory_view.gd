@@ -2,9 +2,11 @@ class_name ShopInventoryView
 extends RefCounted
 
 static func open(v: Control) -> void:
+	v.management_tab="inventory"
 	var run: Dictionary=v.game.run(); var saved_scroll: int=v.inventory_scroll
-	var body: VBoxContainer=v._popup("보유 상품 · 조합")
+	var body: VBoxContainer=v._popup("보유 · 관리")
 	v.modal_scroll.name="InventoryScroll"
+	ShopManagementView.tabs(v,body,"inventory")
 	body.add_child(v._wrap("%d/%d개 · 서로 다른 %d종\n중복 수량은 후보 확률을 늘리지 않아요." % [ShopRunState.total(run),ShopRunState.capacity(run),run.inventory.size()],26,v.MUTED))
 	var filter_row: HBoxContainer=HBoxContainer.new(); body.add_child(filter_row)
 	var families: Array=[""]+ShopCatalog.FAMILIES.keys()

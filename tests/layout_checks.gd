@@ -12,7 +12,7 @@ func capture(scene: Control,size: Vector2i,logical: Vector2i,name: String) -> vo
  for button in container.find_children("*","Button",true,false):
   var r: Rect2=button.get_global_rect()
   buttons.append({"name":str(button.name),"text":button.text,"x":r.get_center().x,"y":r.get_center().y})
-  if container==scene.content and r.size.y*size.y/logical.y<44:
+  if r.size.y*size.y/logical.y<44 or r.size.x*size.x/logical.x<44:
    failures+=1;push_error("TOUCH too small "+name+" "+button.text)
  geometry[key][name]={"canvas":[scene.get_viewport_rect().size.x,scene.get_viewport_rect().size.y],"buttons":buttons}
  var rect: Rect2=container.get_global_rect()
@@ -58,6 +58,32 @@ func check_layout() -> void:
   var ledger: Dictionary=ShopLedger.blank(false)
   for id in ["cosmic_staff","rainbow_crystal","mechanical_crossbow"]:ShopLedger.record(ledger,id,{"total":12345,"taste":"취향 적중"})
   run.phase="RESULT";run.result={"success":true,"cash":999999,"stats":run.stats,"ledger":ledger};scene._render();await capture(scene,size,logical,"RESULT_FULL")
+  # Static PATCH 03 fixtures: no automated run or transactions.
+  scene._close_modal();scene.game.data=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/management-save.json"));run=scene.game.run();scene.on_home=false;scene.selected="";scene._render()
+  await capture(scene,size,logical,"MG_BUY")
+  scene._inventory();await capture(scene,size,logical,"MG_INVENTORY")
+  ShopManagementView.open(scene,"order");await capture(scene,size,logical,"MG_ORDER")
+  ShopManagementView.order_confirm(scene,"melee",run.action_seq);await capture(scene,size,logical,"MG_ORDER_CONFIRM")
+  ShopManagementView.open(scene,"clear");await capture(scene,size,logical,"MG_CLEAR")
+  ShopManagementView.clear_confirm(scene,"wood_shield",run.action_seq);await capture(scene,size,logical,"MG_CLEAR_CONFIRM")
+  if scene.selected_order_family!="melee" or scene.selected_clear!="wood_shield":failures+=1;push_error("Management target lost")
+  scene._close_modal();run.cash=99
+  ShopManagementView.open(scene,"order");await capture(scene,size,logical,"MG_NO_CASH")
+  run.cash=1000;run.condition={"id":"shortage","family":"melee"}
+  ShopManagementView.open(scene,"order");await capture(scene,size,logical,"MG_SHORTAGE")
+  run.condition={"id":"neutral"};run.inventory={"health_potion":3,"linen_bandage":3,"honey_bottle":3};run.stacks={}
+  ShopManagementView.open(scene,"order");await capture(scene,size,logical,"MG_SMALL_POOL")
+  run.inventory={"apprentice_sword":1,"fire_arrow":2}
+  ShopManagementView.open(scene,"clear");await capture(scene,size,logical,"MG_LAST_PERMANENT")
+  run.inventory={"apprentice_sword":1,"growth_staff":1,"moon_book":1,"guild_sword":1,"wood_shield":1,"iron_axe":1,"ledger_scroll":1};run.stacks={"growth_staff":77}
+  ShopManagementView.clear_confirm(scene,"growth_staff",run.action_seq);await capture(scene,size,logical,"MG_STACK_LOSS")
+  run.day=5;run.customer_index=9;run.management=ShopManagement.state(5)
+  ShopManagementView.open(scene,"clear");await capture(scene,size,logical,"MG_FINAL_DISABLED")
+  scene._close_modal();run.phase="DAY_END";run.day=2;run.management=ShopManagement.state(2)
+  run.day_summary={"change":1234,"day_bonus":140,"sales":1800,"buys":266,"rerolls":0,"services":300,"service_stats":{"order_spent":200,"order_count":1,"clear_spent":100,"clear_count":1},"bonuses":0,"perfect":4,"ledger":ledger}
+  scene._render();await capture(scene,size,logical,"MG_DAY_END_FULL")
+  ShopManagementView.expenses(scene,run.day_summary,run.day_summary.service_stats);await capture(scene,size,logical,"MG_EXPENSES")
+  scene._close_modal()
  DirAccess.make_dir_recursive_absolute("res://build")
  var output=FileAccess.open("res://build/layout_geometry.json",FileAccess.WRITE);output.store_string(JSON.stringify(geometry));output.close()
  if failures==0:print("LAYOUT_CHECKS_PASS: %d static screen fixtures; CSS text/touch and modal bounds; no automated playthrough" % fixtures)
