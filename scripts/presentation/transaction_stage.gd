@@ -131,7 +131,7 @@ static func money(value: int) -> String:
 # Small original vector props, drawn alongside the unchanged item/customer art.
 # No scene node allocation per frame, particle RNG, shaders, or full-screen flashes.
 class StageCanvas extends Control:
-	var stage: ShopTransactionStage
+	var stage # Avoid an outer-script / inner-script resource type cycle.
 	func _draw() -> void:
 		if stage.event==null: return
 		var v: Dictionary=stage.event.value

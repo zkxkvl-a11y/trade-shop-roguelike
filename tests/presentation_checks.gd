@@ -154,4 +154,10 @@ func run_checks() -> void:
 			scene.transitions.finish()
 	var output=FileAccess.open("res://build/presentation_geometry.json",FileAccess.WRITE);output.store_string(JSON.stringify(geometry));output.close()
 	if failures==0:print("PRESENTATION_CHECKS_PASS: %d fixed checks; immutable outcomes, clock, skip, interruptions and four viewports" % checks)
-	scene.queue_free();await process_frame;quit(1 if failures else 0)
+	scene.queue_free();scene=null
+	await process_frame
+	# Return this coroutine first, releasing its fixture controllers and snapshots.
+	call_deferred("finish_checks")
+
+func finish_checks() -> void:
+	quit(1 if failures else 0)
