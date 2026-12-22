@@ -8,6 +8,8 @@ const GREEN = Color("8ec6a4")
 const RED = Color("ed9a88")
 const BG = preload("res://assets/art/shop.png")
 const FONT = preload("res://assets/fonts/NotoSansKR.ttf")
+var regular_font: FontVariation
+var bold_font: FontVariation
 var game: ShopRunController
 var feedback: ShopFeedback
 var content: VBoxContainer
@@ -21,7 +23,9 @@ var notice_text: String = ""
 var last_view_size: Vector2
 
 func _ready() -> void:
-	theme = Theme.new(); theme.default_font = FONT; theme.default_font_size = 26
+	regular_font = FontVariation.new(); regular_font.base_font = FONT; regular_font.variation_opentype = {"wght":550.0}
+	bold_font = FontVariation.new(); bold_font.base_font = FONT; bold_font.variation_opentype = {"wght":700.0}
+	theme = Theme.new(); theme.default_font = regular_font; theme.default_font_size = 26
 	game = ShopRunController.new()
 	game.changed.connect(_changed)
 	feedback = ShopFeedback.new(); add_child(feedback); feedback.settings = game.data.settings
@@ -56,6 +60,9 @@ func _style(color: Color, border: Color = Color.TRANSPARENT, width: int = 0, rad
 
 func _label(text: String, size: int = 26, color: Color = CREAM) -> Label:
 	var label = Label.new(); label.text = text
+	label.add_theme_font_override("font",bold_font if size>=30 else regular_font)
+	label.add_theme_color_override("font_shadow_color",Color(0.04,0.08,0.05,0.7))
+	label.add_theme_constant_override("shadow_offset_y",1)
 	label.add_theme_font_size_override("font_size",size); label.add_theme_color_override("font_color",color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
@@ -203,8 +210,8 @@ func _trade_screen() -> void:
 	if not selected.is_empty() and selected in offers:
 		if selling:
 			var q: Dictionary = ShopPrices.sale(run,selected,customer)
-			choice_text = "총 수령 %sG · %s" % [_money(q.total),"1개 소모" if ShopCatalog.item(selected).consumable else "판매 후에도 보유"]
-		else: choice_text = "지출 %sG · %d → %d개" % [_money(ShopPrices.buy(run,selected)),int(run.inventory.get(selected,0)),int(run.inventory.get(selected,0))+1]
+			choice_text = "상세 · %sG 수령 / %s" % [_money(q.total),"1개 소모" if ShopCatalog.item(selected).consumable else "반복 판매"]
+		else: choice_text = "상세 · %sG 지출 / %d → %d개" % [_money(ShopPrices.buy(run,selected)),int(run.inventory.get(selected,0)),int(run.inventory.get(selected,0))+1]
 	var details = _button(choice_text,func():
 		if selected.is_empty(): _help()
 		else: _item_detail(selected,selling)
