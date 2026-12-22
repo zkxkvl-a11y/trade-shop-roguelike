@@ -13,6 +13,9 @@ Godot 4.7.2 / GDScript / Compatibility / single-thread Web. `bash scripts/bootst
 
 ## 배포
 
+Cloudflare 대시보드 인증 오류로 초기 연결이 보류되어, 같은 Web 출력물을 GitHub Pages에 임시 공개합니다. main 검증이 모두 통과한 뒤 `deploy-preview`가 배포합니다. 예정 주소는 `https://zkxkvl-a11y.github.io/trade-shop-roguelike/`입니다. 실제 배포 성공 여부는 Actions의 `deploy-preview`와 공개 `/version.json`으로 확인합니다. 다른 호스트로 이전할 때 저장은 자동 이동하지 않으므로 게임 내 백업을 사용합니다.
+
+
 Cloudflare Pages: main / 저장소 루트 / `bash scripts/build_web.sh` / 출력 `build/web`. 첫 빌드에서 고정된 엔진·템플릿·폰트를 다운로드합니다. 파일별 25MiB 한도를 검사하며 WASM은 분할 전후의 바이트 일치를 확인합니다. 배포 버전과 commit은 `/version.json`에 기록됩니다.
 
 ## 문서

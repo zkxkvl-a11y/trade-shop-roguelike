@@ -44,3 +44,11 @@ Web은 localStorage에 `hanmok_shop_v1`과 `hanmok_shop_v1_backup`을 사용한�
 `scripts/build_web.sh`: 버전·파일 해시 확인 → import → 필수 검사 → 짧은 기동 → single-thread Web export → Pages 한도·WASM 재결합 확인.
 
 실제 Web의 그림·터치·자동 저장 복귀와 공개 배포 commit 확인은 별도 짧은 기동 확인으로 수행한다. 사용자의 Galaxy Fold 7 실기기에서 재미와 조작감에 대한 추가 피드백을 받는다.
+
+## 공개 테스트 배포
+
+Cloudflare 대시보드에서 인증 오류가 반복되어 프로젝트 연결을 완료하지 못했다. 사용자에게 이 제한과 임시 호스팅 변경을 알린 뒤, 동일한 GitHub 저장소의 Pages를 임시 테스트 호스트로 연결했다. 원래 Cloudflare용 `build_web.sh`와 출력 구조는 유지한다.
+
+GitHub Actions는 main의 규칙·레이아웃·첫 거래·저장 복귀 검증을 통과한 뒤에만 `build/web`을 Pages에 배포한다. PR 빌드는 공개 배포하지 않는다. Pages용 권한은 main의 배포 job에만 부여하며 영구 토큰을 저장하지 않는다.
+
+`tests/web_smoke.cjs`는 실제 브라우저에서 한 번의 판매와 한 번의 매입(미구매 시 건너뛰기), 두 번의 새로고침 복구, 네 뷰포트 스크린샷만 확인한다. 자동 완주 또는 난이도 시뮬레이션이 아니다. 게임 저장은 호스트별로 나뉘므로 이후 Cloudflare 이전 시 백업을 가져와야 한다.
