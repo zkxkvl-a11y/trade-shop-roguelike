@@ -21,7 +21,7 @@ jobs:
       - name: Prepare browser smoke check
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install chromium --with-deps
+          npx playwright install chromium --only-shell
       - name: Web first-trade and restore check
         run: npm run test:web
       - uses: actions/upload-artifact@v4
