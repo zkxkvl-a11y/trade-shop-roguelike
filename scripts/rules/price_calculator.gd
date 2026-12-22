@@ -1,0 +1,77 @@
+class_name ShopPrices
+extends RefCounted
+
+static func rounded(numerator: int, denominator: int) -> int:
+	@warning_ignore("integer_division")
+	return (numerator + denominator / 2) / denominator
+
+static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionary:
+	var item: Dictionary = ShopCatalog.item(id)
+	var effect: Dictionary = item.effects
+	var base: int = int(item.sell)
+	var synergy: int = 0
+	if effect.has("add"): synergy = ShopEffects.metric(run, effect.add, id) * int(effect.add.value)
+	var growth: int = int(run.stacks.get(id, 0)) * int(effect.get("stack_value", 0))
+	var next: int = int(run.get("next_bonus", 0))
+	var numerator: int = base + synergy + growth + next
+	var denominator: int = 1
+	var reasons: Array = ["기본 %dG" % base]
+	if synergy: reasons.append("보유 조합 +%dG" % synergy)
+	if growth: reasons.append("누적 %d중첩 +%dG" % [int(run.stacks.get(id, 0)),growth])
+	if next: reasons.append("이전 판매 예약 +%dG" % next)
+	var mult: Dictionary = effect.get("mult", {})
+	if not mult.is_empty() and ShopEffects.metric(run, mult, id) >= int(mult.min):
+		numerator *= int(mult.percent); denominator *= 100
+		reasons.append("상품 조건 ×%s" % ratio_text(int(mult.percent)))
+	var taste: int = 100
+	var taste_name: String = "보통"
+	var perfect: bool = item.subtype == customer.subtype
+	if perfect:
+		taste = 170 if run.condition.id == "precise" else 140
+		taste_name = "취향 적중"
+	elif item.family == customer.like:
+		taste = 115; taste_name = "좋아함"
+	elif item.family == customer.dislike:
+		taste = 55; taste_name = "꺼려함"
+	numerator *= taste; denominator *= 100
+	reasons.append("%s ×%s" % [taste_name, ratio_text(taste)])
+	if run.condition.id == "hype" and run.condition.get("family", "") == item.family:
+		numerator *= 130; denominator *= 100
+		reasons.append("오늘의 유행 ×1.3")
+	var price: int = maxi(1, rounded(numerator, denominator))
+	var bonus: int = 0
+	if perfect:
+		bonus = int(effect.get("perfect_cash", 0)) + (100 if "perfect_bonus" in run.supports else 0)
+	if bonus: reasons.append("적중 추가금 +%dG" % bonus)
+	return {"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"growth":growth,"future":int(effect.get("next_bonus",0))}
+
+static func buy(run: Dictionary, id: String) -> int:
+	var item: Dictionary = ShopCatalog.item(id)
+	var numerator: int = int(item.buy) - ShopEffects.purchase_discount(run, item.family)
+	var denominator: int = 1
+	if "discount" in run.supports: numerator *= 85; denominator *= 100
+	if run.condition.id == "inflation": numerator *= 120; denominator *= 100
+	if run.condition.id == "life_sale" and item.family == "life": numerator *= 70; denominator *= 100
+	return maxi(int(ShopCatalog.balance.buy_floor), rounded(numerator, denominator))
+
+static func reroll(run: Dictionary) -> int:
+	var price: int = int(ShopCatalog.balance.sale_reroll if run.phase == "SELL" else ShopCatalog.balance.buy_reroll)
+	if run.phase == "SELL" and run.condition.id == "reroll_fee": price += 40
+	if "reroll" in run.supports: price = rounded(price, 2)
+	return price
+
+static func ratio_text(percent: int) -> String:
+	return ("%.2f" % (float(percent) / 100.0)).trim_suffix("0").trim_suffix(".")
+
+static func buy_changes(run: Dictionary, id: String, customer: Dictionary, replacement: String = "") -> Array:
+	var after: Dictionary = run.duplicate(true)
+	after.cash -= buy(run, id)
+	if not replacement.is_empty(): ShopRunState.remove_copy(after, replacement)
+	ShopRunState.add_copy(after, id)
+	var changes: Array = []
+	for owned in run.inventory:
+		if not after.inventory.has(owned): continue
+		var before_price: int = sale(run, owned, customer).total
+		var after_price: int = sale(after, owned, customer).total
+		if before_price != after_price: changes.append({"id":owned,"before":before_price,"after":after_price})
+	return changes

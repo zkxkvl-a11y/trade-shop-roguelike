@@ -1,0 +1,192 @@
+class_name ShopRunController
+extends RefCounted
+
+signal changed
+var data: Dictionary
+var saver: ShopSaveService
+var rng = RandomNumberGenerator.new()
+var last_feedback: Dictionary = {}
+var persist_enabled: bool = true
+
+func _init(use_persistence: bool = true) -> void:
+	ShopCatalog.initialize()
+	persist_enabled = use_persistence
+	saver = ShopSaveService.new()
+	data = saver.load_data() if use_persistence else ShopSaveService.blank()
+
+func run() -> Dictionary: return data.run
+
+func customer() -> Dictionary:
+	if data.run.is_empty() or data.run.schedule.is_empty(): return ShopCatalog.customers.values()[0]
+	return ShopCatalog.customers[data.run.schedule[int(data.run.customer_index)]]
+
+func _random_restore() -> void: rng.state = int(data.run.rng_state)
+
+func _commit() -> void:
+	data.run.rng_state = str(rng.state)
+	data.run.action_seq = int(data.run.action_seq) + 1
+	for id in data.run.inventory: discover(id)
+	for id in data.run.buy_offers: discover(id)
+	if persist_enabled: saver.save_data(data)
+	changed.emit()
+
+func discover(id: String) -> void:
+	if not id in data.profile.discovered: data.profile.discovered.append(id)
+
+func start(seed_value: int = -1) -> void:
+	if seed_value == -1:
+		rng.randomize(); seed_value = rng.randi()
+	data.run = ShopRunState.new_run(seed_value)
+	_random_restore()
+	var ids: Array = []
+	for support in ShopCatalog.supports.initial: ids.append(support.id)
+	data.run.support_offers = ShopOffers.sample_unique(ids, 3, rng)
+	_commit()
+
+func _allowed(seq: int, phases: Array) -> bool:
+	return not data.run.is_empty() and int(data.run.action_seq) == seq and data.run.phase in phases
+
+func choose_support(id: String, seq: int) -> bool:
+	if not _allowed(seq,["INITIAL_SUPPORT","DAY_START"]) or not id in data.run.support_offers: return false
+	_random_restore()
+	var support: Dictionary = ShopCatalog.support(id)
+	if data.run.phase == "INITIAL_SUPPORT":
+		data.run.initial_support = id
+		data.run.cash += int(support.cash)
+		for item_id in support.items: ShopRunState.add_copy(data.run,item_id)
+	else: data.run.supports.append(id)
+	data.run.support_offers = []
+	_begin_day()
+	_commit(); return true
+
+func _begin_day() -> void:
+	data.run.schedule = ShopCustomerSchedule.create(rng)
+	data.run.customer_index = 0
+	data.run.day_baseline = data.run.stats.duplicate(true)
+	data.run.day_baseline.cash = data.run.cash
+	_enter_customer()
+
+func _enter_customer() -> void:
+	data.run.phase = "CUSTOMER_START"
+	ShopEffects.trigger(data.run,"customer_start")
+	data.run.sale_rerolls = 1; data.run.buy_rerolls = 1
+	data.run.sale_offers = ShopOffers.sale(data.run,rng)
+	data.run.buy_offers = []
+	data.run.phase = "SELL"
+
+func sell(id: String, seq: int) -> bool:
+	if not _allowed(seq,["SELL"]) or not id in data.run.sale_offers or not data.run.inventory.has(id): return false
+	_random_restore()
+	var quote: Dictionary = ShopPrices.sale(data.run,id,customer())
+	data.run.cash += quote.total
+	data.run.stats.sales += quote.price
+	data.run.stats.bonuses += quote.bonus
+	data.run.next_bonus = 0
+	if quote.perfect:
+		data.run.stats.perfect += 1
+		ShopEffects.trigger(data.run,"perfect")
+	data.run.next_bonus = int(ShopCatalog.item(id).effects.get("next_bonus",0))
+	if ShopCatalog.item(id).consumable: ShopRunState.remove_copy(data.run,id)
+	data.run.last_sale = {"id":id,"total":quote.total,"taste":quote.taste,"perfect":quote.perfect}
+	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon}
+	data.run.phase = "BUY"
+	data.run.buy_offers = ShopOffers.buy(data.run,rng)
+	_commit(); return true
+
+func buy(id: String, seq: int, replacement: String = "") -> bool:
+	if not _allowed(seq,["BUY"]) or not id in data.run.buy_offers: return false
+	if int(data.run.inventory.get(id,0)) >= int(ShopCatalog.balance.max_copies): return false
+	var price: int = ShopPrices.buy(data.run,id)
+	if int(data.run.cash) < price: return false
+	var full: bool = ShopRunState.total(data.run) >= ShopRunState.capacity(data.run)
+	if full and (replacement.is_empty() or not ShopRunState.removable(data.run,replacement)): return false
+	if not full and not replacement.is_empty(): return false
+	# No mutation until ownership, price, replacement and the action sequence all pass.
+	_random_restore()
+	if full: ShopRunState.remove_copy(data.run,replacement)
+	ShopRunState.add_copy(data.run,id)
+	data.run.cash -= price; data.run.stats.buys += price
+	discover(id)
+	last_feedback = {"text":"%s 입고" % ShopCatalog.item(id).name,"kind":"tap"}
+	_end_customer(); _commit(); return true
+
+func skip_buy(seq: int) -> bool:
+	if not _allowed(seq,["BUY"]): return false
+	_random_restore(); _end_customer(); _commit(); return true
+
+func reroll(seq: int) -> bool:
+	if not _allowed(seq,["SELL","BUY"]): return false
+	var key: String = "sale_rerolls" if data.run.phase == "SELL" else "buy_rerolls"
+	var price: int = ShopPrices.reroll(data.run)
+	if int(data.run[key]) <= 0 or int(data.run.cash) < price: return false
+	_random_restore()
+	data.run.cash -= price; data.run.stats.rerolls += price; data.run[key] -= 1
+	if data.run.phase == "SELL": data.run.sale_offers = ShopOffers.sale(data.run,rng)
+	else: data.run.buy_offers = ShopOffers.buy(data.run,rng)
+	last_feedback = {"text":"후보 재입고 −%dG" % price,"kind":"tap"}
+	_commit(); return true
+
+func _end_customer() -> void:
+	data.run.phase = "CUSTOMER_END"
+	if int(data.run.customer_index) == 9:
+		var bonus: int = ShopEffects.day_cash(data.run)
+		data.run.cash += bonus; data.run.stats.bonuses += bonus
+		data.run.day_summary = {"cash":data.run.cash,"day_bonus":bonus,"change":int(data.run.cash)-int(data.run.day_baseline.cash)}
+		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
+		data.run.phase = "DAY_END"
+		last_feedback = {"text":"%d일차 영업 마감" % int(data.run.day),"kind":"day"}
+		if int(data.run.day) == int(ShopCatalog.balance.days): _finish(false)
+	else:
+		data.run.customer_index += 1
+		_enter_customer()
+
+func next_day(seq: int) -> bool:
+	if not _allowed(seq,["DAY_END"]) or int(data.run.day) >= 5: return false
+	_random_restore()
+	data.run.day += 1
+	var condition: Dictionary = ShopCatalog.conditions[rng.randi_range(0,ShopCatalog.conditions.size()-1)]
+	data.run.condition = {"id":condition.id}
+	if condition.id in ["hype","shortage"]:
+		var families: Array = ShopCatalog.FAMILIES.keys()
+		data.run.condition.family = families[rng.randi_range(0,families.size()-1)]
+	var ids: Array = []
+	for support in ShopCatalog.supports.daily:
+		if not support.id in data.run.supports: ids.append(support.id)
+	data.run.support_offers = ShopOffers.sample_unique(ids,3,rng)
+	data.run.phase = "DAY_START"
+	_commit(); return true
+
+func abandon(seq: int) -> bool:
+	if data.run.is_empty() or int(data.run.action_seq) != seq or data.run.phase == "RESULT": return false
+	_random_restore()
+	# An initial-support abandonment still has a valid schedule for the result schema.
+	if data.run.schedule.is_empty():
+		data.run.schedule = ShopCustomerSchedule.create(rng)
+		data.run.day_baseline = data.run.stats.duplicate(true)
+		data.run.day_baseline.cash = data.run.cash
+	_finish(true); _commit(); return true
+
+func _finish(abandoned: bool) -> void:
+	data.run.phase = "RESULT"; data.run.abandoned = abandoned
+	data.run.result = {"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day)}
+	var found: bool = false
+	for record in data.profile.records:
+		if record.id == data.run.id: found = true
+	if not found:
+		data.profile.records.push_front(data.run.result.duplicate(true))
+		if data.profile.records.size() > 10: data.profile.records.resize(10)
+		if not abandoned: data.profile.best = maxi(int(data.profile.best),int(data.run.cash))
+
+func setting(key: String, value: bool) -> void:
+	if key not in ["sound","fast"]: return
+	data.settings[key] = value
+	if persist_enabled: saver.save_data(data)
+
+func import_backup(raw: String) -> String:
+	if raw.length() > 2000000: return "백업이 너무 커요."
+	var parsed = ShopSaveService.decode(raw)
+	var error: String = ShopSaveService.validate(parsed)
+	if not error.is_empty(): return "가져올 수 없어요: " + error
+	if persist_enabled and not saver.save_data(parsed): return saver.last_error
+	data = parsed
+	changed.emit(); return ""

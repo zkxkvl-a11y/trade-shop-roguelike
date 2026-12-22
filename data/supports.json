@@ -1,0 +1,105 @@
+{
+  "initial": [
+    {
+      "id": "start_melee",
+      "name": "무기 진열대",
+      "description": "무쇠도끼 + 나무방패 1개\n근접 수량과 할인으로 시작",
+      "items": [
+        "iron_axe",
+        "wood_shield"
+      ],
+      "cash": 0,
+      "icon": 3
+    },
+    {
+      "id": "start_magic",
+      "name": "작은 마법공방",
+      "description": "축적지팡이 + 정산문서\n방문마다 성장하고 매일 정산",
+      "items": [
+        "growth_staff",
+        "ledger_scroll"
+      ],
+      "cash": 0,
+      "icon": 9
+    },
+    {
+      "id": "start_ranged",
+      "name": "사냥꾼 보급품",
+      "description": "기계쇠뇌 + 폭죽화살\n화살 시너지와 한 번의 큰 판매",
+      "items": [
+        "mechanical_crossbow",
+        "fire_arrow"
+      ],
+      "cash": 0,
+      "icon": 17
+    },
+    {
+      "id": "start_life",
+      "name": "따뜻한 잡화점",
+      "description": "달콤꿀병 + 향긋약차\n작은 수익을 차곡차곡",
+      "items": [
+        "honey_bottle",
+        "herbal_tea"
+      ],
+      "cash": 0,
+      "icon": 26
+    },
+    {
+      "id": "start_gem",
+      "name": "반짝이는 원석",
+      "description": "삼색수정 + 장부석\n보석 3종 세트와 적중 성장",
+      "items": [
+        "tri_crystal",
+        "ledger_stone"
+      ],
+      "cash": 0,
+      "icon": 31
+    },
+    {
+      "id": "start_cash",
+      "name": "두둑한 밑천",
+      "description": "시작 현금 +800G\n마음에 드는 상품을 직접 골라요",
+      "items": [],
+      "cash": 800,
+      "icon": 35
+    }
+  ],
+  "daily": [
+    {
+      "id": "perfect_bonus",
+      "name": "단골의 마음",
+      "description": "세부 취향 적중마다 추가 +100G",
+      "icon": 0
+    },
+    {
+      "id": "discount",
+      "name": "상인 조합증",
+      "description": "모든 매입가 −15%\n다른 할인과 함께 적용",
+      "icon": 10
+    },
+    {
+      "id": "reroll",
+      "name": "빠른 배달부",
+      "description": "판매·구매 재입고 비용 −50%",
+      "icon": 20
+    },
+    {
+      "id": "capacity",
+      "name": "넓어진 창고",
+      "description": "보유 한도 +6칸 (18 → 24)",
+      "icon": 6
+    },
+    {
+      "id": "day_bonus",
+      "name": "저축 꾸러미",
+      "description": "오늘부터 매일 정산 +350G",
+      "icon": 33
+    },
+    {
+      "id": "growth",
+      "name": "마법 연구노트",
+      "description": "마법 상품의 손님 방문 중첩 +1\n축적지팡이·별하늘지팡이에 적용",
+      "icon": 14
+    }
+  ]
+}

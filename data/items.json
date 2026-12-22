@@ -1,0 +1,688 @@
+[
+  {
+    "id": "apprentice_sword",
+    "name": "견습검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 0,
+    "buy": 140,
+    "sell": 170,
+    "description": "근접 상품 1개마다 판매가 +35G",
+    "consumable": false,
+    "icon": 0,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "melee",
+        "value": 35
+      }
+    }
+  },
+  {
+    "id": "wood_shield",
+    "name": "나무방패",
+    "family": "melee",
+    "subtype": "shield",
+    "rarity": 0,
+    "buy": 130,
+    "sell": 160,
+    "description": "보유 1개마다 근접 매입가 −18G",
+    "consumable": false,
+    "icon": 1,
+    "effects": {
+      "discount": {
+        "family": "melee",
+        "value": 18
+      }
+    }
+  },
+  {
+    "id": "guild_sword",
+    "name": "연맹검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 1,
+    "buy": 420,
+    "sell": 400,
+    "description": "서로 다른 근접 4종 이상이면 판매가 ×1.8",
+    "consumable": false,
+    "icon": 2,
+    "effects": {
+      "mult": {
+        "metric": "distinct",
+        "key": "melee",
+        "min": 4,
+        "percent": 180
+      }
+    }
+  },
+  {
+    "id": "iron_axe",
+    "name": "무쇠도끼",
+    "family": "melee",
+    "subtype": "axe",
+    "rarity": 0,
+    "buy": 190,
+    "sell": 240,
+    "description": "보유 근접 3개마다 판매가 +90G",
+    "consumable": false,
+    "icon": 3,
+    "effects": {
+      "add": {
+        "metric": "family_groups",
+        "key": "melee",
+        "group": 3,
+        "value": 90
+      }
+    }
+  },
+  {
+    "id": "leather_dagger",
+    "name": "장사꾼단검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 0,
+    "buy": 160,
+    "sell": 190,
+    "description": "같은 단검 1개마다 판매가 +85G",
+    "consumable": false,
+    "icon": 4,
+    "effects": {
+      "add": {
+        "metric": "self",
+        "value": 85
+      }
+    }
+  },
+  {
+    "id": "knight_sword",
+    "name": "기사의검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 0,
+    "buy": 250,
+    "sell": 300,
+    "description": "방패를 보유하면 판매가 ×1.5",
+    "consumable": false,
+    "icon": 5,
+    "effects": {
+      "mult": {
+        "metric": "subtype",
+        "key": "shield",
+        "min": 1,
+        "percent": 150
+      }
+    }
+  },
+  {
+    "id": "tower_shield",
+    "name": "철벽방패",
+    "family": "melee",
+    "subtype": "shield",
+    "rarity": 1,
+    "buy": 460,
+    "sell": 430,
+    "description": "근접 1종마다 +70G · 세부 취향 적중 시 +50G",
+    "consumable": false,
+    "icon": 6,
+    "effects": {
+      "add": {
+        "metric": "distinct",
+        "key": "melee",
+        "value": 70
+      },
+      "perfect_cash": 50
+    }
+  },
+  {
+    "id": "crown_blade",
+    "name": "왕관검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 2,
+    "buy": 1200,
+    "sell": 1000,
+    "description": "근접 1개마다 +100G · 5일차 ×1.5",
+    "consumable": false,
+    "icon": 7,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "melee",
+        "value": 100
+      },
+      "mult": {
+        "metric": "day",
+        "min": 5,
+        "percent": 150
+      }
+    }
+  },
+  {
+    "id": "ember_wand",
+    "name": "불씨완드",
+    "family": "magic",
+    "subtype": "wand",
+    "rarity": 0,
+    "buy": 160,
+    "sell": 180,
+    "description": "마법 상품 1개마다 판매가 +40G",
+    "consumable": false,
+    "icon": 8,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "magic",
+        "value": 40
+      }
+    }
+  },
+  {
+    "id": "growth_staff",
+    "name": "축적지팡이",
+    "family": "magic",
+    "subtype": "wand",
+    "rarity": 1,
+    "buy": 380,
+    "sell": 310,
+    "description": "손님마다 이 지팡이 수만큼 축적 · 1중첩당 +22G",
+    "consumable": false,
+    "icon": 9,
+    "effects": {
+      "growth": {
+        "event": "customer_start",
+        "metric": "self",
+        "value": 1
+      },
+      "stack_value": 22
+    }
+  },
+  {
+    "id": "ledger_scroll",
+    "name": "정산문서",
+    "family": "magic",
+    "subtype": "document",
+    "rarity": 0,
+    "buy": 180,
+    "sell": 160,
+    "description": "보유 1개마다 하루 정산 +140G",
+    "consumable": false,
+    "icon": 10,
+    "effects": {
+      "day_cash": 140
+    }
+  },
+  {
+    "id": "branch_wand",
+    "name": "가지완드",
+    "family": "magic",
+    "subtype": "wand",
+    "rarity": 0,
+    "buy": 210,
+    "sell": 220,
+    "description": "서로 다른 마법 1종마다 판매가 +55G",
+    "consumable": false,
+    "icon": 11,
+    "effects": {
+      "add": {
+        "metric": "distinct",
+        "key": "magic",
+        "value": 55
+      }
+    }
+  },
+  {
+    "id": "pearl_staff",
+    "name": "물결지팡이",
+    "family": "magic",
+    "subtype": "wand",
+    "rarity": 0,
+    "buy": 240,
+    "sell": 280,
+    "description": "보석 1개마다 판매가 +55G",
+    "consumable": false,
+    "icon": 12,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "gem",
+        "value": 55
+      }
+    }
+  },
+  {
+    "id": "moon_book",
+    "name": "달빛장부",
+    "family": "magic",
+    "subtype": "document",
+    "rarity": 1,
+    "buy": 500,
+    "sell": 420,
+    "description": "소지 현금 1,000G마다 +35G (최대 700G)",
+    "consumable": false,
+    "icon": 13,
+    "effects": {
+      "add": {
+        "metric": "cash_groups",
+        "group": 1000,
+        "cap": 20,
+        "value": 35
+      }
+    }
+  },
+  {
+    "id": "oracle_tome",
+    "name": "예언서",
+    "family": "magic",
+    "subtype": "document",
+    "rarity": 1,
+    "buy": 560,
+    "sell": 490,
+    "description": "세부 취향 적중마다 1중첩 · 1중첩당 +45G",
+    "consumable": false,
+    "icon": 14,
+    "effects": {
+      "growth": {
+        "event": "perfect",
+        "metric": "one",
+        "value": 1
+      },
+      "stack_value": 45
+    }
+  },
+  {
+    "id": "cosmic_staff",
+    "name": "별하늘지팡이",
+    "family": "magic",
+    "subtype": "wand",
+    "rarity": 2,
+    "buy": 1400,
+    "sell": 950,
+    "description": "손님마다 마법 종류 수만큼 축적 · 1중첩당 +16G",
+    "consumable": false,
+    "icon": 15,
+    "effects": {
+      "growth": {
+        "event": "customer_start",
+        "metric": "distinct",
+        "key": "magic",
+        "value": 1
+      },
+      "stack_value": 16
+    }
+  },
+  {
+    "id": "training_bow",
+    "name": "훈련활",
+    "family": "ranged",
+    "subtype": "bow",
+    "rarity": 0,
+    "buy": 140,
+    "sell": 180,
+    "description": "화살 1개마다 판매가 +160G",
+    "consumable": false,
+    "icon": 16,
+    "effects": {
+      "add": {
+        "metric": "subtype",
+        "key": "arrow",
+        "value": 160
+      }
+    }
+  },
+  {
+    "id": "mechanical_crossbow",
+    "name": "기계쇠뇌",
+    "family": "ranged",
+    "subtype": "crossbow",
+    "rarity": 1,
+    "buy": 420,
+    "sell": 360,
+    "description": "서로 다른 원거리 1종마다 판매가 +95G",
+    "consumable": false,
+    "icon": 17,
+    "effects": {
+      "add": {
+        "metric": "distinct",
+        "key": "ranged",
+        "value": 95
+      }
+    }
+  },
+  {
+    "id": "fire_arrow",
+    "name": "폭죽화살",
+    "family": "ranged",
+    "subtype": "arrow",
+    "rarity": 0,
+    "buy": 220,
+    "sell": 320,
+    "description": "활 보유 시 판매가 ×2.5 · 판매 시 1개 소모",
+    "consumable": true,
+    "icon": 18,
+    "effects": {
+      "mult": {
+        "metric": "subtype",
+        "key": "bow",
+        "min": 1,
+        "percent": 250
+      }
+    }
+  },
+  {
+    "id": "green_bow",
+    "name": "숲바람활",
+    "family": "ranged",
+    "subtype": "bow",
+    "rarity": 0,
+    "buy": 230,
+    "sell": 260,
+    "description": "원거리 상품 1개마다 판매가 +45G",
+    "consumable": false,
+    "icon": 19,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "ranged",
+        "value": 45
+      }
+    }
+  },
+  {
+    "id": "iron_bolt",
+    "name": "강철화살",
+    "family": "ranged",
+    "subtype": "arrow",
+    "rarity": 0,
+    "buy": 180,
+    "sell": 300,
+    "description": "쇠뇌 보유 시 판매가 ×2.2 · 판매 시 1개 소모",
+    "consumable": true,
+    "icon": 20,
+    "effects": {
+      "mult": {
+        "metric": "subtype",
+        "key": "crossbow",
+        "min": 1,
+        "percent": 220
+      }
+    }
+  },
+  {
+    "id": "hunting_bow",
+    "name": "사냥활",
+    "family": "ranged",
+    "subtype": "bow",
+    "rarity": 0,
+    "buy": 200,
+    "sell": 230,
+    "description": "세부 취향 적중 시 추가 160G",
+    "consumable": false,
+    "icon": 21,
+    "effects": {
+      "perfect_cash": 160
+    }
+  },
+  {
+    "id": "twin_crossbow",
+    "name": "쌍날쇠뇌",
+    "family": "ranged",
+    "subtype": "crossbow",
+    "rarity": 1,
+    "buy": 580,
+    "sell": 540,
+    "description": "서로 다른 원거리 4종이면 판매가 ×1.75",
+    "consumable": false,
+    "icon": 22,
+    "effects": {
+      "mult": {
+        "metric": "distinct",
+        "key": "ranged",
+        "min": 4,
+        "percent": 175
+      }
+    }
+  },
+  {
+    "id": "thunder_bow",
+    "name": "천둥활",
+    "family": "ranged",
+    "subtype": "bow",
+    "rarity": 2,
+    "buy": 1300,
+    "sell": 1100,
+    "description": "화살 1개마다 +250G · 판매해도 화살은 유지",
+    "consumable": false,
+    "icon": 23,
+    "effects": {
+      "add": {
+        "metric": "subtype",
+        "key": "arrow",
+        "value": 250
+      }
+    }
+  },
+  {
+    "id": "health_potion",
+    "name": "회복물약",
+    "family": "life",
+    "subtype": "potion",
+    "rarity": 0,
+    "buy": 120,
+    "sell": 190,
+    "description": "반복 판매 · 생활 상품 1개마다 +30G",
+    "consumable": false,
+    "icon": 24,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "life",
+        "value": 30
+      }
+    }
+  },
+  {
+    "id": "linen_bandage",
+    "name": "포근붕대",
+    "family": "life",
+    "subtype": "supply",
+    "rarity": 0,
+    "buy": 140,
+    "sell": 170,
+    "description": "보유 1개마다 모든 상품 매입가 −8G",
+    "consumable": false,
+    "icon": 25,
+    "effects": {
+      "discount": {
+        "family": "all",
+        "value": 8
+      }
+    }
+  },
+  {
+    "id": "honey_bottle",
+    "name": "달콤꿀병",
+    "family": "life",
+    "subtype": "potion",
+    "rarity": 0,
+    "buy": 180,
+    "sell": 230,
+    "description": "팔 때 다음 판매에 +35G 예약 (소급 적용 안 됨)",
+    "consumable": false,
+    "icon": 26,
+    "effects": {
+      "next_bonus": 35
+    }
+  },
+  {
+    "id": "herbal_tea",
+    "name": "향긋약차",
+    "family": "life",
+    "subtype": "potion",
+    "rarity": 0,
+    "buy": 200,
+    "sell": 240,
+    "description": "세부 취향 적중 시 추가 90G",
+    "consumable": false,
+    "icon": 27,
+    "effects": {
+      "perfect_cash": 90
+    }
+  },
+  {
+    "id": "violet_elixir",
+    "name": "보랏빛영약",
+    "family": "life",
+    "subtype": "potion",
+    "rarity": 1,
+    "buy": 450,
+    "sell": 600,
+    "description": "생활 3종이면 판매가 ×2.4 · 판매 시 1개 소모",
+    "consumable": true,
+    "icon": 28,
+    "effects": {
+      "mult": {
+        "metric": "distinct",
+        "key": "life",
+        "min": 3,
+        "percent": 240
+      }
+    }
+  },
+  {
+    "id": "gold_potion",
+    "name": "황금회복약",
+    "family": "life",
+    "subtype": "potion",
+    "rarity": 2,
+    "buy": 1100,
+    "sell": 900,
+    "description": "생활 1개마다 +90G · 보유 중 매일 정산 +200G",
+    "consumable": false,
+    "icon": 29,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "life",
+        "value": 90
+      },
+      "day_cash": 200
+    }
+  },
+  {
+    "id": "pebble_charm",
+    "name": "조약돌부적",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 0,
+    "buy": 120,
+    "sell": 160,
+    "description": "보석 1개마다 판매가 +45G",
+    "consumable": false,
+    "icon": 30,
+    "effects": {
+      "add": {
+        "metric": "family",
+        "key": "gem",
+        "value": 45
+      }
+    }
+  },
+  {
+    "id": "tri_crystal",
+    "name": "삼색수정",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 1,
+    "buy": 380,
+    "sell": 340,
+    "description": "서로 다른 보석 3종 이상이면 판매가 ×2.2",
+    "consumable": false,
+    "icon": 31,
+    "effects": {
+      "mult": {
+        "metric": "distinct",
+        "key": "gem",
+        "min": 3,
+        "percent": 220
+      }
+    }
+  },
+  {
+    "id": "ledger_stone",
+    "name": "장부석",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 1,
+    "buy": 400,
+    "sell": 300,
+    "description": "세부 취향 적중마다 보유 수만큼 축적 · 중첩당 +35G",
+    "consumable": false,
+    "icon": 32,
+    "effects": {
+      "growth": {
+        "event": "perfect",
+        "metric": "self",
+        "value": 1
+      },
+      "stack_value": 35
+    }
+  },
+  {
+    "id": "amber",
+    "name": "햇살호박",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 0,
+    "buy": 220,
+    "sell": 250,
+    "description": "보유 중 매일 정산 +90G · 종류가 많을수록 +25G",
+    "consumable": false,
+    "icon": 33,
+    "effects": {
+      "day_cash": 90,
+      "add": {
+        "metric": "all_distinct",
+        "value": 25
+      }
+    }
+  },
+  {
+    "id": "moon_crystal",
+    "name": "초승달수정",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 1,
+    "buy": 520,
+    "sell": 480,
+    "description": "마법 1종마다 판매가 +100G",
+    "consumable": false,
+    "icon": 34,
+    "effects": {
+      "add": {
+        "metric": "distinct",
+        "key": "magic",
+        "value": 100
+      }
+    }
+  },
+  {
+    "id": "rainbow_crystal",
+    "name": "무지개수정",
+    "family": "gem",
+    "subtype": "gem",
+    "rarity": 1,
+    "buy": 600,
+    "sell": 650,
+    "description": "보유 계열이 5종이면 판매가 ×2",
+    "consumable": false,
+    "icon": 35,
+    "effects": {
+      "mult": {
+        "metric": "families",
+        "min": 5,
+        "percent": 200
+      }
+    }
+  }
+]

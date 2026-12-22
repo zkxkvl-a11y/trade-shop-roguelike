@@ -1,0 +1,55 @@
+name: PATCH 01 verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  godot-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and fixed-state checks
+        run: bash scripts/build_web.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prepare browser smoke check
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install chromium --only-shell
+      - name: Web first-trade and restore check
+        run: npm run test:web
+      - name: Upload public preview package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: patch01-web-and-checks
+          path: build/
+          retention-days: 7
+  deploy-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: godot-web
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Deploy verified preview
+        id: deployment
+        uses: actions/deploy-pages@v5

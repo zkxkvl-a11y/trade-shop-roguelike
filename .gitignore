@@ -1,0 +1,7 @@
+.godot/
+build/
+*.log
+.DS_Store
+assets/fonts/NotoSansKR.ttf
+node_modules/
+__pycache__/
