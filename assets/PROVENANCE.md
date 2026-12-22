@@ -6,3 +6,6 @@
 - Original PNG files are retained as generated. Atlas regions are configured in Godot; no external game sprites, names, dialogue or audio were extracted.
 - `audio/tap.wav`, `coin.wav`, `day.wav`: original synthesized short tones generated for this game (sine wave combinations with a decaying envelope), 22.05kHz mono PCM.
 - `fonts/NotoSansKR.ttf`: Noto Sans KR, Google Fonts, SIL Open Font License 1.1; full license in `fonts/OFL.txt`. Downloaded at build time from pinned google/fonts commit `b38c5c93af322c45f633e17ac440ec1e6c94d489`, verified by SHA-256. Not checked into this repository.
+
+- PATCH 05 `audio/stamp.wav`, `package.wav`, `bell.wav`, `combo.wav`, `big.wav`, `final.wav`: original synthesized 22.05kHz mono PCM UI tones. Reproducible source: `scripts/generate_presentation_audio.py`; no samples from other games. Existing sounds retained.
+- PATCH 05 closed/open package, coin bundle and trade seal: original Godot vector drawings in `scripts/presentation/transaction_stage.gd`, composited with the unchanged source atlases. No raster assets were edited.

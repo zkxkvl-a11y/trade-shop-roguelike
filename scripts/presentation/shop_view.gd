@@ -12,6 +12,9 @@ var regular_font: FontVariation
 var bold_font: FontVariation
 var game: ShopRunController
 var feedback: ShopFeedback
+var transitions: ShopTransitionDirector
+var capturing_action: bool=false
+var atmosphere: ShopAtmosphere
 var content: VBoxContainer
 var overlay: Control
 var selected_support: String = ""
@@ -53,6 +56,8 @@ func _ready() -> void:
 	content.add_theme_constant_override("separation",4); center.add_child(content)
 	overlay = Control.new(); overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(overlay)
+	transitions=ShopTransitionDirector.new(); add_child(transitions);transitions.setup(self)
+	atmosphere=ShopAtmosphere.new();add_child(atmosphere);move_child(atmosphere,3)
 	last_view_size = get_viewport_rect().size
 	get_viewport().size_changed.connect(_resize)
 	_render()
@@ -62,6 +67,7 @@ func _ready() -> void:
 func _resize() -> void:
 	if last_view_size == get_viewport_rect().size: return
 	last_view_size = get_viewport_rect().size
+	if is_instance_valid(transitions): transitions.cancel()
 	_render()
 	if is_instance_valid(modal_scroll): modal_scroll.custom_minimum_size.y=minf(660,get_viewport_rect().size.y-210)
 
@@ -117,6 +123,7 @@ func _clear(node: Node) -> void:
 func _render() -> void:
 	if not is_instance_valid(content): return
 	_clear(content)
+	if is_instance_valid(atmosphere): atmosphere.reduced=game.data.settings.get("reduce_motion",false)
 	content.custom_minimum_size.x = minf(508,get_viewport_rect().size.x-24)
 	if on_home: _home(); return
 	if game.run().is_empty(): on_home = true; _home(); return
@@ -128,26 +135,67 @@ func _render() -> void:
 		"RESULT": _result_screen()
 
 func _changed() -> void:
+	if capturing_action: return
+	if is_instance_valid(transitions):
+		if transitions.active: transitions.finish(false)
+		transitions.last_key="" # A restored earlier backup starts a new presentation history.
+	input_locked=false
+	_apply_changed()
+
+func _apply_changed() -> void:
 	selected_support="";support_scroll_position=0
-	if not game.last_feedback.get("preserve_selection",false) or not selected in game.run().get("buy_offers",[]): selected = ""
-	selected_replacement = ""
-	feedback.settings = game.data.settings
+	if not game.last_feedback.get("preserve_selection",false) or not selected in game.run().get("buy_offers",[]): selected=""
+	selected_replacement=""
+	feedback.settings=game.data.settings
 	_close_modal()
 	_render()
+	_suppress_portrait()
+
+func _suppress_portrait() -> void:
+	if not is_instance_valid(transitions) or not transitions.active or transitions.settings.get("reduce_motion",false): return
+	if transitions.event.value.new_customer and not transitions.event.value.closing:
+		var portrait=content.find_child("CustomerPortrait",true,false)
+		if portrait is CanvasItem: portrait.modulate.a=0
+
+func _anchors() -> Dictionary:
+	var screen: Vector2=get_viewport_rect().size
+	var result: Dictionary={"item":screen*Vector2(0.5,0.55),"customer":screen*Vector2(0.5,0.23),"cash":screen*Vector2(0.3,0.08),"inventory":screen*Vector2(0.75,0.3)}
+	for key in ["item","customer","cash","inventory"]:
+		var target=content.find_child({"item":"Offer_"+selected,"customer":"CustomerPortrait","cash":"CashLabel","inventory":"InventoryAnchor"}[key],true,false)
+		if target is Control: result[key]=target.get_global_rect().get_center()
+	# Scrolled confirmation dialogs use an on-screen source, never off-screen list coordinates.
+	if is_instance_valid(modal): result.item=screen*Vector2(0.5,0.35)
+	return result
+
+func _display_cash(cash: int) -> void:
+	var label=content.find_child("CashLabel",true,false)
+	if label is Label: label.text="%sG · %d/5일" % [_money(cash),game.run().day]
+	var goal=content.find_child("GoalLabel",true,false)
+	if goal is Label: goal.text="목표 25,000G · " + ("달성 중" if cash>=25000 else "%sG 남음" % _money(25000-cash))
+
+func _display_arrival(progress: float, time: float, swap_time: float) -> void:
+	if not transitions.active or transitions.settings.get("reduce_motion",false): return
+	if time-swap_time>=0.035:
+		var positions: Dictionary=_anchors()
+		for key in ["customer","inventory","cash"]: transitions.stage.anchors[key]=positions[key]
+	var offers: Array=content.find_children("Offer_*","Button",true,false)
+	for i in range(offers.size()):
+		offers[i].modulate.a=clampf((time-swap_time-i*0.04)/0.07,0,1) if progress<1 else 1
 
 func _act(action: Callable) -> void:
 	if input_locked: return
-	input_locked = true
-	game.last_feedback = {}
-	var feedback_origin: Vector2=get_viewport_rect().size*Vector2(0.5,0.55)
-	var selected_button=content.find_child("Offer_"+selected,true,false)
-	if selected_button is Control: feedback_origin=selected_button.get_global_rect().get_center()
-	var ok: bool = action.call()
-	var duration: float = 0.12 if game.data.settings.fast else 0.3
-	if ok and not game.last_feedback.is_empty(): duration = feedback.play_event(game.last_feedback,feedback_origin)
+	input_locked=true;capturing_action=true
+	game.last_feedback={};game.last_presentation={}
+	feedback.clear()
+	var anchors: Dictionary=_anchors()
+	var ok: bool=action.call()
+	capturing_action=false
+	if ok and not game.last_presentation.is_empty():
+		if transitions.begin(ShopActionPresentation.new(game.last_presentation),anchors,game.data.settings):
+			_suppress_portrait()
+			return
+	_apply_changed();input_locked=false
 	if not ok: feedback.play("진행 상태를 다시 확인해 주세요.")
-	await get_tree().create_timer(duration).timeout
-	input_locked = false
 
 func _home() -> void:
 	var eyebrow = _label("작은 가게, 커다란 한몫",28,GOLD); eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(eyebrow)
@@ -166,7 +214,7 @@ func _home() -> void:
 	var row = HBoxContainer.new(); content.add_child(row)
 	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
 		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 04 / v0.4.0" % _money(game.data.profile.best),24,MUTED)
+	var footer = _label("최고 현금 %sG  ·  PATCH 05 / v0.5.0" % _money(game.data.profile.best),24,MUTED)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
 
 func _new_game() -> void:
@@ -178,8 +226,8 @@ func _hud() -> void:
 	var run: Dictionary=game.run()
 	var row=HBoxContainer.new(); content.add_child(row)
 	var box=VBoxContainer.new(); box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation",0); row.add_child(box)
-	box.add_child(_label("%sG · %d/5일" % [_money(run.cash),run.day],30,GOLD))
-	box.add_child(_label("목표 25,000G · " + ("달성 중" if run.cash>=25000 else "%sG 남음" % _money(25000-run.cash)),26,MUTED))
+	var cash_label=_label("%sG · %d/5일" % [_money(run.cash),run.day],30,GOLD);cash_label.name="CashLabel";box.add_child(cash_label)
+	var goal_label=_label("목표 25,000G · " + ("달성 중" if run.cash>=25000 else "%sG 남음" % _money(25000-run.cash)),26,MUTED);goal_label.name="GoalLabel";box.add_child(goal_label)
 	var menu=_button("메뉴",_settings,false,76); menu.custom_minimum_size.x=90; row.add_child(menu)
 	if not game.saver.last_error.is_empty(): content.add_child(_label("저장 실패 · 메뉴에서 백업",26,RED))
 
@@ -190,7 +238,7 @@ func _trade_screen() -> void:
 	var run: Dictionary=game.run(); var selling: bool=run.phase=="SELL"; var customer: Dictionary=game.customer()
 	var portrait_panel=PanelContainer.new(); portrait_panel.add_theme_stylebox_override("panel",_style(Color(0.12,0.2,0.16,0.94),Color("738264"),1)); content.add_child(portrait_panel)
 	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); portrait_panel.add_child(row)
-	row.add_child(_texture(ShopArt.portrait(customer.icon),80))
+	var portrait=_texture(ShopArt.portrait(customer.icon),80);portrait.name="CustomerPortrait";row.add_child(portrait)
 	var person=VBoxContainer.new(); person.size_flags_horizontal=Control.SIZE_EXPAND_FILL; person.add_theme_constant_override("separation",0); row.add_child(person)
 	person.add_child(_label("%s · %s (%d/10)" % [customer.name,customer.title,int(run.customer_index)+1],26,GOLD))
 	person.add_child(_label("원함 %s ×%s" % [ShopCatalog.SUBTYPES[customer.subtype],"1.7" if run.condition.id=="precise" else "1.4"],26,CREAM))
@@ -201,7 +249,7 @@ func _trade_screen() -> void:
 	if not selling and run.management.offer_mode=="ordered": title_text=ShopCatalog.FAMILIES[run.management.offer_family]+" 발주"
 	var title=_label(title_text,28,GOLD); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; phase_row.add_child(title)
 	var inventory=_button("보유·관리 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
-	inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=244; phase_row.add_child(inventory)
+	inventory.name="InventoryAnchor";inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=244; phase_row.add_child(inventory)
 	var chain: String=ShopSupportView.chain_status(run)
 	if not chain.is_empty(): content.add_child(_wrap(chain,26,GREEN))
 	var offers: Array=run.sale_offers if selling else run.buy_offers
@@ -337,11 +385,12 @@ func _records() -> void:
 
 func _settings() -> void:
 	var body=_popup("상점 메뉴")
-	body.add_child(_label("PATCH 04 · v0.4.0",26,MUTED))
+	body.add_child(_label("PATCH 05 · v0.5.0",26,MUTED))
 	if not game.run().is_empty() and int(game.run().support_rules_version)==1: body.add_child(_wrap("진행 중인 판은 기존 지원 유지
 새 게임부터 신규 지원 적용",26,MUTED))
 	body.add_child(_button("소리: " + ("켜짐" if game.data.settings.sound else "꺼짐"),func(): game.setting("sound",not game.data.settings.sound); feedback.settings=game.data.settings; _settings()))
 	body.add_child(_button("빠른 연출: " + ("켜짐" if game.data.settings.fast else "꺼짐"),func(): game.setting("fast",not game.data.settings.fast); feedback.settings=game.data.settings; _settings()))
+	body.add_child(_button("동작 줄이기: " + ("켜짐" if game.data.settings.get("reduce_motion",false) else "꺼짐"),func(): game.setting("reduce_motion",not game.data.settings.get("reduce_motion",false)); atmosphere.reduced=game.data.settings.get("reduce_motion",false); _settings()))
 	body.add_child(_button("거래 방법 다시 보기",_help))
 	body.add_child(_button("발견 도감",_collection))
 	body.add_child(_button("최근 기록",_records))
