@@ -124,7 +124,7 @@ func cash_at(p: float) -> int:
 	return cash
 
 func clear() -> void:
-	for player in players: player.stop()
+	for player in players: player.stop();player.stream=null
 	played.clear()
 	if is_instance_valid(canvas): canvas.hide();canvas.queue_redraw()
 

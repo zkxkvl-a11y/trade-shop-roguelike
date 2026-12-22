@@ -160,6 +160,9 @@ func run_checks() -> void:
 	if failures==0:print("PRESENTATION_CHECKS_PASS: %d fixed checks; immutable outcomes, clock, skip, interruptions and four viewports" % checks)
 	scene.queue_free();scene=null
 	await process_frame
+	# AudioStreamPlayer.stop queues playback cleanup for the audio mixer.
+	# Allow native dummy-audio buffers to drain once before closing the process.
+	await create_timer(maxf(0.25,AudioServer.get_time_to_next_mix()*2+0.05)).timeout
 	# Return this coroutine first, releasing its fixture controllers and snapshots.
 	call_deferred("finish_checks")
 

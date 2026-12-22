@@ -30,4 +30,5 @@ grep -q 'LAYOUT_CHECKS_PASS' build/logs/layout.log
 run_checked startup --headless --path . --quit-after 3
 run_checked export --headless --path . --export-release Web build/web/index.html
 python3 scripts/prepare_pages.py build/web
-cat build/logs/core.log build/logs/patch02.log build/logs/patch03.log build/logs/patch04.log build/logs/presentation.log build/logs/layout.log
+cat build/logs/core.log build/logs/patch02.log build/logs/patch03.log build/logs/patch04.log build/logs/layout.log
+grep 'PRESENTATION_CHECKS_PASS' build/logs/presentation.log

@@ -35,4 +35,4 @@ func _show(text: String,duration: float) -> void:
 
 func clear() -> void:
 	if motion and motion.is_valid(): motion.kill()
-	player.stop();notice.hide()
+	player.stop();player.stream=null;notice.hide()
