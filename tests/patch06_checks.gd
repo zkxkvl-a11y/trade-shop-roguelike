@@ -12,7 +12,7 @@ func fixture() -> ShopRunController:
 	return game
 func _initialize() -> void:
 	var game=fixture();var run: Dictionary=game.run()
-	expect(run.item_rules_version==2 and game.data.schema_version==6,"new run versions")
+	expect(run.item_rules_version==2 and game.data.schema_version==7,"new run versions")
 	run.inventory={"training_bow":1,"fire_arrow":1,"twin_crossbow":1,"green_bow":1};run.sale_offers=["training_bow","fire_arrow","twin_crossbow"]
 	var frozen: String=JSON.stringify(game.data)
 	expect(ShopPrices.sale(run,"training_bow",NEUTRAL).total==372,"180 + 160 + 32 = 372")

@@ -1,9 +1,9 @@
 class_name ShopSynergyView
 extends RefCounted
 
-static func open(v: Control) -> void:
+static func open(v: Control, focus: bool = false) -> void:
 	v.management_tab="synergy"
-	var run: Dictionary=v.game.run();var body: VBoxContainer=v._popup("가게의 조합")
+	var run: Dictionary=v.game.run();var saved_scroll: int=int(v.management_scroll.get("synergy",0));var body: VBoxContainer=v._popup("가게의 조합")
 	v.modal_scroll.name="SynergyScroll"
 	ShopManagementView.tabs(v,body,"synergy")
 	var goal: Dictionary=ShopSynergies.goal(run)
@@ -19,18 +19,23 @@ static func open(v: Control) -> void:
 			if run.inventory.has(id): ca+=1
 		for id in b.items:
 			if run.inventory.has(id): cb+=1
-		return ca>cb)
+		return ca>cb if ca!=cb else str(a.name)<str(b.name))
 	for build in builds:
 		var card: VBoxContainer=v._panel(body)
 		card.add_child(v._label(build.name,30,v.GOLD));card.add_child(v._wrap(build.hint,26,v.MUTED))
+		card.add_child(v._wrap("대표 상품과 실제 조건 · 추가 세트 보너스 없음",26,v.MUTED))
 		for id in build.items:
 			var item: Dictionary=ShopCatalog.item(id)
-			var status: String="보유 ×%d" % run.inventory[id] if run.inventory.has(id) else "미보유"
-			var text: String=item.name+" · "+status
-			var c: Dictionary=ShopEffects.condition(run,id)
-			if not c.is_empty(): text+="\n%s %d/%d · %s" % [ShopInsights.metric_name(c.rule),c.count,c.required,"활성" if run.inventory.has(id) and c.active else "대기"]
-			var b: Button=v._button(text,func(): item_detail(v,id,func(): open(v)),false,100)
+			var g: Dictionary=ShopBuildGoals.inspect(run,id)
+			var text: String=item.name+" · "+g.state+"\n"+str(g.lines[0])
+			var b: Button=v._button(text,func():
+				v.management_scroll.synergy=v.modal_scroll.scroll_vertical
+				item_detail(v,id,func(): open(v))
+			,false,110)
 			b.name="Build_"+id;b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;b.add_theme_font_size_override("font_size",26);card.add_child(b)
+	v.modal_scroll.set_deferred("scroll_vertical",saved_scroll)
+	if focus and not goal.is_empty():
+		focus_goal.call_deferred(v,goal.id)
 	body.add_child(v._button("계열 발주 보기 · 비용 확인",func(): ShopManagementView.open(v,"order")))
 
 static func related(v: Control, body: VBoxContainer, id: String, back: Callable) -> void:
@@ -57,18 +62,48 @@ static func item_detail(v: Control, id: String, back: Callable) -> void:
 	var body: VBoxContainer=v._popup(item.name,back)
 	body.add_child(v._texture(ShopArt.icon(item.icon),100))
 	body.add_child(v._wrap(ShopItemRules.description(context,id),28))
+	var goal: Dictionary=ShopBuildGoals.inspect(context,id)
+	body.add_child(v._wrap(goal.state,28,v.GOLD))
+	for line in goal.lines: body.add_child(v._wrap(line,26,v.CREAM))
+	if not run.is_empty():
+		body.add_child(v._wrap(ShopBuildGoals.availability(run,id),26,v.MUTED))
+		body.add_child(v._wrap("관련 상품 예시 · 조건에 맞는 다른 상품도 사용할 수 있어요.",26,v.MUTED))
+		var examples: Array=ShopSynergies.related(run,id,true,false)
+		for example in examples.slice(0,6):
+			body.add_child(v._wrap("%s · %s\n%s" % [ShopCatalog.item(example).name,"보유 ×%d" % run.inventory[example] if run.inventory.has(example) else "미보유",ShopBuildGoals.availability(run,example)],26,v.MUTED))
+		if examples.size()>6: body.add_child(v._wrap("관련 상품 외 %d종 · 같은 종류와 새 종류의 조건을 확인하세요." % (examples.size()-6),26,v.MUTED))
 	body.add_child(v._wrap("현재 보유 기준 · 손님 배율 제외" if not run.is_empty() else "기본 효과 · 새 게임 규칙",26,v.MUTED))
 	for line in ShopSynergies.lines(context,id): body.add_child(v._wrap(line,26,v.GREEN))
 	if not run.is_empty(): related(v,body,id,back)
 
+static func focus_goal(v: Control, id: String) -> void:
+	await v.get_tree().process_frame
+	await v.get_tree().process_frame
+	if not is_instance_valid(v.modal_scroll): return
+	var node=v.modal_scroll.find_child("Build_"+id,true,false)
+	if node is Control: v.modal_scroll.ensure_control_visible(node)
+
 static func shelf(v: Control, parent: Node) -> void:
 	var run: Dictionary=v.game.run()
-	var row=HBoxContainer.new();row.name="SynergyShelf";row.add_theme_constant_override("separation",8);parent.add_child(row)
-	for id in ShopSynergies.shelf(run):
-		var icon=v._texture(ShopArt.icon(ShopCatalog.item(id).icon),48);icon.name="Shelf_"+id;row.add_child(icon)
-	var label=v._wrap("주력 선반 · 보유·관리에서 조합 보기",26,v.MUTED);row.add_child(label)
 	var goal: Dictionary=ShopSynergies.goal(run)
-	if not goal.is_empty(): label.text="목표 · "+goal.text;label.add_theme_color_override("font_color",v.GOLD)
+	var ids: Array=ShopSynergies.shelf(run)
+	if not goal.is_empty():
+		ids=[goal.id]
+		for source in ShopSynergies.related(run,goal.id,true):
+			if not source in ids: ids.append(source)
+	var b: Button=v._button("",func(): open(v,true),false,76);b.name="SynergyShelf";parent.add_child(b)
+	var margin=MarginContainer.new();margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,6)
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.add_child(margin)
+	var row=HBoxContainer.new();row.mouse_filter=Control.MOUSE_FILTER_IGNORE;margin.add_child(row)
+	var compact: bool=v.get_viewport_rect().size.y<=960
+	for id in ids.slice(0,1 if compact else 3):
+		var icon=v._texture(ShopArt.icon(ShopCatalog.item(id).icon),44);icon.name="Shelf_"+id;row.add_child(icon)
+	var label=v._wrap("주력 선반 · 조합 보기" if goal.is_empty() else "목표 · "+goal.text,26,v.MUTED if goal.is_empty() else v.GOLD)
+	label.name="ShelfGoalText";label.custom_minimum_size.x=10;row.add_child(label)
+	if not compact and ids.size()>3: label.text+=" · 외 %d종" % (ids.size()-3)
+	label.minimum_size_changed.connect(func():
+		if is_instance_valid(b): b.custom_minimum_size.y=maxf(76,label.get_combined_minimum_size().y+12))
 
 static func summary(v: Control, parent: Node) -> void:
 	var run: Dictionary=v.game.run()

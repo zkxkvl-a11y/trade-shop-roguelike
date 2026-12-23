@@ -56,24 +56,10 @@ static func related(run: Dictionary, id: String, incoming: bool, owned_only: boo
 	return result
 
 static func goal(run: Dictionary) -> Dictionary:
-	var id: String=str(run.get("goal_item",""))
-	if not ShopCatalog.items.has(id): return {}
-	var owned: bool=run.inventory.has(id)
-	var c: Dictionary=ShopEffects.condition(run,id)
-	var done: bool=owned and (c.is_empty() or c.active)
-	var text: String="보유 달성" if done else "미보유 · 매물 찾기" if not owned else "%s %d/%d" % [ShopInsights.metric_name(c.rule),c.count,c.required]
-	return {"id":id,"done":done,"text":ShopCatalog.item(id).name+" · "+text}
+	return ShopBuildGoals.inspect(run,str(run.get("goal_item","")))
 
 static func helps_goal(run: Dictionary, id: String) -> bool:
-	var g: Dictionary=goal(run)
-	if g.is_empty() or g.done: return false
-	if id==g.id: return true
-	var e: Dictionary=ShopItemRules.effects(run,g.id)
-	var after: Dictionary=run.duplicate(true)
-	ShopRunState.add_copy(after,id)
-	for key in ["mult","add","growth"]:
-		if e.has(key) and ShopEffects.metric(after,e[key],g.id)>ShopEffects.metric(run,e[key],g.id): return true
-	return false
+	return not ShopBuildGoals.candidate(run,id).is_empty() and ShopRunState.total(run)<ShopRunState.capacity(run)
 
 static func shelf(run: Dictionary) -> Array:
 	var ids: Array=[]

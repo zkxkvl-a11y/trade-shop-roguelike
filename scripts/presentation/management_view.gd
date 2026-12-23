@@ -78,7 +78,7 @@ static func clear_confirm(v: Control, id: String, seq: int) -> void:
 	changes(v,body,p.entries)
 
 static func changes(v: Control, body: VBoxContainer, entries: Array) -> void:
-	body.add_child(v._wrap("현재 손님 가정 · 행동 직후 비교\n성장·적중 이벤트를 미리 적용하지 않아요.",26,v.MUTED))
+	body.add_child(v._wrap("보유 효과 · 행동 직후 비교\n손님 배율 제외 · 미래 성장은 조건에 따라 적용돼요.",26,v.MUTED))
 	if entries.is_empty(): body.add_child(v._wrap("현재 조합 효과 변화 없음",26))
 	for e in entries:
 		var label: String=e.text

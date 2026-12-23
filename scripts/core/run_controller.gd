@@ -110,6 +110,7 @@ func sell(id: String, seq: int) -> bool:
 	if ShopNeeds.version(data.run)>=2:
 		data.run.last_sale.merge(ShopNeeds.context(before,customer()))
 		data.run.last_sale.reaction_id=ShopCustomerDialogue.outcome(quote)
+	data.run.last_sale.effect_trace=ShopEffectEvidence.sale(before,data.run,id,quote,int(data.run.action_seq)+1)
 	last_feedback = {"text":"+%dG · %s" % [quote.total,ShopCustomerDialogue.reaction(customer(),quote)],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
 	data.run.phase = "BUY"
 	data.run.buy_offers = ShopOffers.buy(data.run,rng)

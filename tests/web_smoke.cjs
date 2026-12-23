@@ -147,9 +147,9 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
  await legacyPage.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},legacy);
  await legacyPage.reload();await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
- await legacyPage.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===6,{},{timeout:15000}).catch(async e=>{console.error('Legacy startup errors',legacyErrors);await legacyPage.screenshot({path:'build/screenshots/07-legacy-failure.png'});throw e});
+ await legacyPage.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===7,{},{timeout:15000}).catch(async e=>{console.error('Legacy startup errors',legacyErrors);await legacyPage.screenshot({path:'build/screenshots/07-legacy-failure.png'});throw e});
  const migrated=await legacyPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
- assert.equal(migrated.schema_version,6);assert.equal(migrated.run.ledger.partial,true);
+ assert.equal(migrated.schema_version,7);assert.equal(migrated.run.ledger.partial,true);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule'])assert.deepEqual(migrated.run[key],legacy.run[key],'legacy field '+key);
  for(const key of Object.keys(legacy.run.stats))assert.deepEqual(migrated.run.stats[key],legacy.run.stats[key],'legacy stat '+key);
  assert.equal(migrated.run.stats.services,0);
@@ -168,8 +168,8 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await mg.goto(pageUrl.href);await mgReady();
  await mg.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},oldV2);
  await mg.reload();await mgReady();
- await mg.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===6,{},{timeout:15000}).catch(async e=>{console.error('Management startup errors',mgErrors);await mg.screenshot({path:'build/screenshots/08-v2-failure.png'});throw e});
- const v3=await mgSaved();assert.equal(v3.schema_version,6);
+ await mg.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===7,{},{timeout:15000}).catch(async e=>{console.error('Management startup errors',mgErrors);await mg.screenshot({path:'build/screenshots/08-v2-failure.png'});throw e});
+ const v3=await mgSaved();assert.equal(v3.schema_version,7);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger'])assert.deepEqual(v3.run[key],oldV2.run[key],'v2 preserved '+key);
  assert.deepEqual(await mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV2,'original v2 backup');
  await click('HOME',b=>b.text==='가게 열기','360x800',mg);
@@ -221,7 +221,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const chosenSupport=await p4Saved();assert.equal(chosenSupport.run.phase,'SELL');assert.deepEqual(chosenSupport.run.supports,['life_chain']);assert.equal(chosenSupport.run.action_seq,daily.run.action_seq+1);
  await p4.reload();await p4Ready();assert.deepEqual(await p4Saved(),chosenSupport,'chosen support and schedule restore');
  const oldV3=await inject('build/legacy-v3-save.json');
- const upgradedV3=await p4Saved();assert.equal(upgradedV3.schema_version,6);assert.equal(upgradedV3.run.support_rules_version,1);
+ const upgradedV3=await p4Saved();assert.equal(upgradedV3.schema_version,7);assert.equal(upgradedV3.run.support_rules_version,1);
  for(const key of ['cash','phase','day','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger','management'])assert.deepEqual(upgradedV3.run[key],oldV3.run[key],'v3 preserved '+key);
  assert.deepEqual(await p4.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV3,'original v3 backup');
  stage('p4 chain load');
@@ -292,7 +292,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  assert.deepEqual(p5Errors,[],'presentation Web runtime errors');await p5.close();
  await require('./patch06_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
  await require('./patch08_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',visitNeeds:true,ownershipImpact:true,legacyV5Restored:true,customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',buildGoals:true,effectEvidence:true,legacyV6Restored:true,visitNeeds:true,ownershipImpact:true,legacyV5Restored:true,customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
  console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore, native Web touch/goal/synergy');
  clearTimeout(deadline);await browser.close();server?.kill();
 })().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});

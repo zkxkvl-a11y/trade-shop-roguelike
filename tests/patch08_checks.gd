@@ -29,7 +29,7 @@ func has_delta(rows: Array,kind: String,id: String,delta: int) -> bool:
 func _initialize() -> void:
 	ShopNeeds.initialize();ShopCustomerDialogue.initialize()
 	var game=ShopRunController.new(false);game.start(314)
-	expect(game.data.schema_version==6 and ShopNeeds.version(game.run())==2,"new runs use schema 6 / demand 2")
+	expect(game.data.schema_version==7 and ShopNeeds.version(game.run())==2,"new runs use schema 7 / demand 2")
 	expect(ShopSaveService.validate(game.data).is_empty(),"initial support without plan valid")
 	game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	var r: Dictionary=game.run()
@@ -114,7 +114,7 @@ func _initialize() -> void:
 	var old: Dictionary=fixture().data;old.schema_version=5;old.game_version="0.7.0"
 	for field in DEMAND_FIELDS: old.run.erase(field)
 	var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-	expect(upgraded.schema_version==6 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
+	expect(upgraded.schema_version==7 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
 	var stripped: Dictionary=upgraded.run.duplicate(true)
 	for field in DEMAND_FIELDS:stripped.erase(field)
 	expect(stripped==old.run and ShopSaveService.validate(upgraded).is_empty(),"old game state preserved exactly")
@@ -149,6 +149,7 @@ func _initialize() -> void:
 	file=FileAccess.open("res://build/visit-buy-save.json",FileAccess.WRITE);file.store_string(JSON.stringify(game.data));file.close()
 	game=fixture();ShopTestFixtures.legacy_customers(game.run());game.sell("fire_arrow",game.run().action_seq)
 	var legacy_buy: Dictionary=game.data.duplicate(true);legacy_buy.schema_version=5;legacy_buy.game_version="0.7.0"
+	legacy_buy.run.last_sale.erase("effect_trace")
 	for field in DEMAND_FIELDS: legacy_buy.run.erase(field)
 	file=FileAccess.open("res://build/legacy-v5-save.json",FileAccess.WRITE);file.store_string(JSON.stringify(legacy_buy));file.close()
 	if failures==0:print("PATCH08_CHECKS_PASS: %d fixed demand, receipt, save and ownership assertions" % checks)

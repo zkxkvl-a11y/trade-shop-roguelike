@@ -14,6 +14,9 @@ func _init(source: Dictionary) -> void:
 	value.combos=conditions(before,transaction)
 	value.trade_growth=growth(before,transaction)
 	value.visit_growth=growth(transaction,after)
+	value.evidence=[]
+	if value.action=="sale" and transaction.last_sale.get("effect_trace") is Dictionary: value.evidence=transaction.last_sale.effect_trace.rows.duplicate(true)
+	elif value.action=="buy": value.evidence=ShopEffectEvidence.changes(before,transaction,str(details.item),ShopBuildImpact.remaining(before)==0)
 	value.old_customer=portrait(before)
 	value.next_customer=portrait(after)
 	value.new_customer=int(before.customer_index)!=int(after.customer_index) or value.action=="support"
@@ -128,7 +131,9 @@ func detail_lines(visit: bool = false) -> Array:
 	if visit:
 		for row in value.visit_growth: result.append("손님 방문 · "+row.text)
 		return result.slice(0,2)
-	for row in value.combos: result.append(str(row.text))
+	for row in ShopEffectEvidence.highlights(value.evidence): result.append(str(row.text))
+	for row in value.combos:
+		if not row.text in result: result.append(str(row.text))
 	for row in value.trade_growth: result.append("성장 · "+row.text)
 	if value.action=="sale":
 		var quote: Dictionary=value.details.quote

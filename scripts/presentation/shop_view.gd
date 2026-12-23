@@ -239,7 +239,7 @@ func _home() -> void:
 	var row = HBoxContainer.new(); content.add_child(row)
 	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
 		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 08 / v0.8.0" % _money(game.data.profile.best),24,MUTED)
+	var footer = _label("최고 현금 %sG  ·  PATCH 09 / v0.9.0" % _money(game.data.profile.best),24,MUTED)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
 
 func _new_game() -> void:
@@ -267,9 +267,11 @@ func _trade_screen() -> void:
 	var portrait=_texture(ShopArt.portrait(customer.icon),60);portrait.name="CustomerPortrait";row.add_child(portrait)
 	var person=VBoxContainer.new(); person.size_flags_horizontal=Control.SIZE_EXPAND_FILL; person.add_theme_constant_override("separation",0); row.add_child(person)
 	person.add_child(_label("%s · %s (%d/10)" % [customer.name,customer.title,int(run.customer_index)+1],26,GOLD))
-	person.add_child(_label("찾는 물건이 있어요" if selling else "손님의 물건도 살펴보세요",26,MUTED))
+	person.add_child(_label("찾는 물건이 있어요" if selling else "직전 거래 · 상세 보기",26,MUTED))
 	var speech: Label=_wrap(ShopCustomerDialogue.panel_text(run,customer),26,CREAM)
-	speech.name="CustomerSpeech";speech.custom_minimum_size.x=10;dialogue_box.add_child(speech)
+	speech.name="CustomerSpeech";speech.custom_minimum_size.x=10
+	if selling: dialogue_box.add_child(speech)
+	else: ShopReceiptView.attach(self,dialogue_box,speech)
 	var phase_row=HBoxContainer.new(); phase_row.set_meta("dock","top");content.add_child(phase_row)
 	var title_text: String="판매할 상품" if selling else "매입할 상품"
 	if not selling and run.management.offer_mode=="ordered": title_text=ShopCatalog.FAMILIES[run.management.offer_family]+" 발주"
@@ -422,7 +424,7 @@ func _records() -> void:
 func _settings() -> void:
 	var body=_popup("상점 메뉴")
 	if not game.run().is_empty() and ShopNeeds.version(game.run())==1: body.add_child(_wrap("진행 중인 판은 기존 손님 요청 유지\n새 게임부터 다른 용무로 방문해요.",26,MUTED))
-	body.add_child(_label("PATCH 08 · v0.8.0",26,MUTED))
+	body.add_child(_label("PATCH 09 · v0.9.0",26,MUTED))
 	if not game.run().is_empty() and ShopItemRules.version(game.run())==1: body.add_child(_wrap("기존 판의 상품 효과 유지 · 새 게임부터 신규 연결 적용",26,MUTED))
 	if not game.run().is_empty() and int(game.run().support_rules_version)==1: body.add_child(_wrap("진행 중인 판은 기존 지원 유지
 새 게임부터 신규 지원 적용",26,MUTED))

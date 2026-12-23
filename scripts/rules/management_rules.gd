@@ -40,12 +40,12 @@ static func clear_error(run: Dictionary, id: String) -> String:
 	if not ShopRunState.removable(run,id): return "마지막 반복 판매 상품은 남겨야 해요."
 	return ""
 
-static func preview(run: Dictionary, customer: Dictionary, id: String = "") -> Dictionary:
+static func preview(run: Dictionary, _customer: Dictionary, id: String = "") -> Dictionary:
 	var after: Dictionary=run.duplicate(true)
 	var cost: int=order_fee(run) if id.is_empty() else CLEAR_FEE
 	after.cash-=cost
 	if not id.is_empty() and run.inventory.has(id): ShopRunState.remove_copy(after,id)
-	return {"cost":cost,"cash_after":after.cash,"entries":ShopPreview.compare(run,after,customer),"total_before":ShopRunState.total(run),"total_after":ShopRunState.total(after),"types_before":run.inventory.size(),"types_after":after.inventory.size(),"quantity_before":int(run.inventory.get(id,0)),"quantity_after":int(after.inventory.get(id,0))}
+	return {"cost":cost,"cash_after":after.cash,"entries":ShopBuildImpact.compare(run,after,ShopBuildImpact.remaining(run)==0),"total_before":ShopRunState.total(run),"total_after":ShopRunState.total(after),"types_before":run.inventory.size(),"types_after":after.inventory.size(),"quantity_before":int(run.inventory.get(id,0)),"quantity_after":int(after.inventory.get(id,0))}
 
 static func inclusion(types: int) -> String:
 	return "%d/%d" % [mini(3,types),types]
