@@ -7,6 +7,7 @@ func expect(value: bool,label: String) -> void:
  if not value: failures+=1;push_error("PATCH03 CHECK: "+label)
 func fixture(day: int = 2) -> ShopRunController:
  var game=ShopRunController.new(false);game.start(42);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+ ShopTestFixtures.legacy_customers(game.run())
  var run: Dictionary=game.run();run.day=day;run.phase="BUY";run.cash=1000;run.supports=[];run.condition={"id":"neutral"};run.next_bonus=0
  run.management=ShopManagement.state(day);run.buy_offers=["iron_axe","growth_staff","amber"]
  run.stacks={};run.inventory={"knight_sword":1,"wood_shield":1,"apprentice_sword":1}
@@ -14,6 +15,7 @@ func fixture(day: int = 2) -> ShopRunController:
  return game
 func old_v2(data: Dictionary) -> Dictionary:
  var old: Dictionary=data.duplicate(true);old.schema_version=2;old.game_version="0.2.0"
+ ShopTestFixtures.strip_demand_fields(old.run)
  old.run.erase("item_rules_version");old.run.erase("goal_item");old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot");old.run.result.erase("build_snapshot")
  for record in old.profile.records:record.erase("support_snapshot");record.erase("build_snapshot")
  if not old.run.is_empty():
@@ -162,12 +164,12 @@ func _initialize() -> void:
   var old: Dictionary=old_v2(game.data)
   var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
   expect(ShopSaveService.validate(upgraded).is_empty(),"v2 phase migration "+phase)
-  expect(upgraded.schema_version==5 and upgraded.run.stats.services==0,"new schema and zero real historical fees "+phase)
+  expect(upgraded.schema_version==6 and upgraded.run.stats.services==0,"new schema and zero real historical fees "+phase)
   for key in ["cash","phase","day","customer_index","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","supports","schedule","ledger","day_ledger"]:
    expect(upgraded.run[key]==old.run[key],"v2 unchanged "+phase+" "+key)
   if phase=="BUY":
    restored=ShopRunController.new(false);restored.data=upgraded
-   game.data=ShopSaveService.migrate_v4(ShopSaveService.migrate_v3(game.data));run=game.run()
+   game.data=ShopSaveService.migrate_v5(ShopSaveService.migrate_v4(ShopSaveService.migrate_v3(game.data)));run=game.run()
    game.reroll(run.action_seq);restored.reroll(restored.run().action_seq)
    expect(game.data==restored.data,"no management preserves all future fields exactly (dictionary order is not state)")
  # Invalid state/import boundaries cannot replace a live run.
@@ -186,8 +188,8 @@ func _initialize() -> void:
  for old in [JSON.parse_string(FileAccess.get_file_as_string("res://build/legacy-save.json")),old_v2(fixture().data)]:
   var saver=MemorySave.new();saver.raw=JSON.stringify(old);var original: String=saver.raw
   var loaded: Dictionary=saver.load_data()
-  expect(loaded.schema_version==5 and ShopSaveService.validate(loaded).is_empty(),"load legacy returns valid v5")
-  expect(saver.writes==1 and JSON.parse_string(saver.raw).schema_version==5,"load automatically persists v5 from JSON number")
+  expect(loaded.schema_version==6 and ShopSaveService.validate(loaded).is_empty(),"load legacy returns valid v6")
+  expect(saver.writes==1 and JSON.parse_string(saver.raw).schema_version==6,"load automatically persists v6 from JSON number")
   expect(saver.backup_raw==original and loaded.run.action_seq==int(old.run.action_seq),"load preserves raw backup and sequence")
   saver=MemorySave.new();saver.raw=original;saver.fail_write=true;saver.load_data()
   expect(not saver.last_error.is_empty() and saver.raw==original and saver.writes==0,"migration write failure keeps original and reports error")

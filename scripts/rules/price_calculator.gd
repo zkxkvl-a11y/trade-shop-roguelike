@@ -26,7 +26,7 @@ static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionar
 		reasons.append("상품 조건 ×%s" % ratio_text(int(mult.percent)))
 	var taste: int = 100
 	var taste_name: String = "보통"
-	var perfect: bool = item.subtype == customer.subtype
+	var perfect: bool = item.subtype == ShopNeeds.subtype(run,customer)
 	if perfect:
 		taste = 170 if run.condition.id == "precise" else 140
 		taste_name = "취향 적중"
@@ -49,7 +49,9 @@ static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionar
 	if extras.reserved: reasons.append("이전 포장 예약 +%dG" % extras.reserved)
 	price+=int(extras.amount)+int(extras.reserved)
 	if bonus: reasons.append("적중 추가금 +%dG" % bonus)
-	return {"market_price":market_price,"support_cash":extras.amount,"support_rows":extras.rows,"reserved_cash":extras.reserved,"future_cash":ShopSupportRules.future_reservation(run,id),"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"synergy_boost":additions.boost,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
+	var result: Dictionary={"market_price":market_price,"support_cash":extras.amount,"support_rows":extras.rows,"reserved_cash":extras.reserved,"future_cash":ShopSupportRules.future_reservation(run,id),"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"synergy_boost":additions.boost,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
+	result.merge(ShopNeeds.context(run,customer))
+	return result
 
 static func buy(run: Dictionary, id: String) -> int:
 	var item: Dictionary = ShopCatalog.item(id)

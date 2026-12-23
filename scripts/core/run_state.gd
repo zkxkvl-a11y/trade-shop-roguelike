@@ -15,6 +15,7 @@ static func new_run(seed_value: int) -> Dictionary:
 		"condition":{"id":"neutral"}, "schedule":[], "sale_offers":[], "buy_offers":[],
 		"sale_rerolls":1, "buy_rerolls":1, "rng_state":str(rng.state), "action_seq":0,
 		"item_rules_version":2, "goal_item":"",
+		"demand_rules_version":2, "demand_rng_state":str(rng.state), "visit_plan_day":0, "visit_plan":[], "last_variant_by_customer":{},
 		"support_rules_version":2, "support_runtime":ShopSupportRules.runtime(),
 		"next_bonus":0, "stats":{"sales":0,"buys":0,"rerolls":0,"bonuses":0,"perfect":0,"services":0},
 		"management":ShopManagement.state(1), "service_stats":ShopManagement.stats(), "day_service_baseline":ShopManagement.stats(),

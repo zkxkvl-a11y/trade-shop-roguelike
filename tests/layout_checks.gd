@@ -32,6 +32,7 @@ func check_layout() -> void:
   for rid in font_and_weight[0].get_rids():
    if server.font_get_variation_coordinates(rid).get(2003265652,100.0)!=font_and_weight[1]:failures+=1;push_error("FONT weight not applied")
  scene.game=ShopRunController.new(false);scene.game.start(77);scene.game.choose_support(scene.game.run().support_offers[0],scene.game.run().action_seq)
+ ShopTestFixtures.legacy_customers(scene.game.run())
  var initial: Dictionary=scene.game.data.duplicate(true)
  for size in [Vector2i(320,568),Vector2i(360,800),Vector2i(412,915),Vector2i(768,900)]:
   var logical=Vector2i(540,maxi(960,roundi(size.y*540.0/size.x)))

@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":5,"game_version":"0.7.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":6,"game_version":"0.8.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -74,9 +74,11 @@ static func decode(raw: String) -> Variant:
 		parsed = migrate_v3(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==4 and _validate_v4(parsed).is_empty():
 		parsed=migrate_v4(parsed)
-	if parsed is Dictionary and parsed.get("schema_version",0)==5 and parsed.get("run") is Dictionary and not parsed.run.is_empty():
+	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
 		var goal=parsed.run.get("goal_item","")
 		if goal is String and not goal.is_empty() and not ShopCatalog.items.has(goal): parsed.run.goal_item=""
+	if parsed is Dictionary and parsed.get("schema_version",0)==5 and _validate_v5(parsed).is_empty():
+		parsed=migrate_v5(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -336,8 +338,8 @@ static func migrate_v4(old: Dictionary) -> Dictionary:
 		data.run.item_rules_version=1;data.run.goal_item=""
 	return data
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v4(data,5)
+static func _validate_v5(data: Variant, schema: int = 5) -> String:
+	var error: String=_validate_v4(data,schema)
 	if not error.is_empty(): return error
 	var run: Dictionary=data.run
 	if run.is_empty(): return ""
@@ -356,3 +358,16 @@ static func valid_build_snapshot(value: Variant, inventory: Dictionary) -> bool:
 	for id in value.stacks:
 		if not inventory.has(id) or not integral(value.stacks[id],0,1000000): return false
 	return true
+
+static func migrate_v5(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=6;data.game_version="0.8.0"
+	if not data.run.is_empty():
+		data.run.demand_rules_version=1;data.run.demand_rng_state="0"
+		data.run.visit_plan=[];data.run.visit_plan_day=0;data.run.last_variant_by_customer={}
+	return data
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v5(data,6)
+	if not error.is_empty() or data.run.is_empty(): return error
+	return ShopNeeds.validate(data.run)

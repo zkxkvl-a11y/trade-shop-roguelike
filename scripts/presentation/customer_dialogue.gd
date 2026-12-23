@@ -10,6 +10,8 @@ static func initialize() -> void:
 
 static func request_entry(run: Dictionary, customer: Dictionary) -> Dictionary:
 	initialize()
+	var visit: Dictionary=ShopNeeds.context(run,customer)
+	if not visit.is_empty(): return ShopNeeds.request(visit.need_id,visit.request_id).duplicate()
 	var choices: Array=entries.get(customer.get("id",""),{}).get("requests",[])
 	if choices.is_empty(): return {"id":"fallback","text":str(customer.get("line","어떤 물건이 있는지 보여주세요."))}
 	# Stable across redraw, reroll, resize and restore; independent of process hash/RNG.
@@ -28,11 +30,15 @@ static func outcome(quote: Dictionary) -> String:
 
 static func reaction(customer: Dictionary, quote: Dictionary) -> String:
 	initialize()
-	var lines: Dictionary=entries.get(customer.get("id",""),{}).get("reactions",{})
+	var author: Dictionary=entries.get(customer.get("id",""),{})
+	var special: Dictionary=author.get("needs",{}).get(quote.get("need_id",""),{}).get("reactions",{})
+	var key: String=outcome(quote)
+	if special.has(key): return str(special[key])
+	var lines: Dictionary=author.get("reactions",{})
 	return str(lines.get(outcome(quote),lines.get("neutral","거래 고마워요. 잘 챙겨둘게요.")))
 
 static func panel_text(run: Dictionary, customer: Dictionary) -> String:
 	if run.get("phase","")=="SELL": return request_text(run,customer)
 	var receipt: Dictionary=run.get("last_sale",{})
 	if receipt.is_empty() or not ShopCatalog.items.has(receipt.get("id","")): return BUY_FALLBACK
-	return reaction(customer,receipt)
+	return reaction(ShopCatalog.customers.get(receipt.get("customer_id",""),customer),receipt)

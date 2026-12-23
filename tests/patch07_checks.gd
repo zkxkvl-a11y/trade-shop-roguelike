@@ -17,6 +17,7 @@ func expect(ok: bool,message: String) -> void:
 	if not ok: failures+=1;push_error("PATCH07: "+message)
 func fixture() -> ShopRunController:
 	var game=ShopRunController.new(false);game.start(77);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+	ShopTestFixtures.legacy_customers(game.run())
 	game.run().condition={"id":"neutral"};game.run().cash=6000;game.run().stacks={}
 	return game
 func _initialize() -> void:
@@ -70,7 +71,7 @@ func _initialize() -> void:
 	var encoded: String=JSON.stringify(game.data)
 	expect(not game.sell("pebble_charm",seq) and JSON.stringify(game.data)==encoded,"repeat sale rejected")
 	var restored=ShopRunController.new(false);restored.data=ShopSaveService.decode(encoded)
-	expect(ShopSaveService.validate(restored.data).is_empty() and restored.data==game.data,"schema 5 exact restore")
+	expect(ShopSaveService.validate(restored.data).is_empty() and restored.data==game.data,"current schema exact restore")
 	expect(ShopCustomerDialogue.panel_text(restored.run(),restored.customer())==reaction,"reaction restores without price recalculation")
 	restored.run().inventory={"apprentice_sword":1};restored.run().stacks={}
 	expect(ShopCustomerDialogue.panel_text(restored.run(),restored.customer())==reaction,"later ownership does not rewrite reaction")

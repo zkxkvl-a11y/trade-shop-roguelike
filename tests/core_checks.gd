@@ -10,6 +10,7 @@ func fixture() -> ShopRunController:
 	var game = ShopRunController.new(false)
 	game.start(42)
 	game.choose_support(game.run().support_offers[0],int(game.run().action_seq))
+	ShopTestFixtures.legacy_customers(game.run())
 	return game
 
 func _initialize() -> void:

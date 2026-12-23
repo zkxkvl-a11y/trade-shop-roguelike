@@ -12,6 +12,7 @@ func expect(value: bool, message: String) -> void:
 
 func fixture(kind: String) -> ShopRunController:
 	var game=ShopRunController.new(false);game.start(77);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+	ShopTestFixtures.legacy_customers(game.run())
 	var run: Dictionary=game.run()
 	run.day=3;run.cash=6000;run.condition={"id":"neutral"};run.management=ShopManagement.state(3)
 	run.inventory={"apprentice_sword":1,"wood_shield":1,"growth_staff":1,"cosmic_staff":1,"honey_bottle":1,"fire_arrow":1}
