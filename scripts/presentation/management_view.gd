@@ -2,13 +2,14 @@ class_name ShopManagementView
 extends RefCounted
 
 static func tabs(v: Control, body: VBoxContainer, active: String) -> void:
-	var row: HBoxContainer=HBoxContainer.new();body.add_child(row)
-	for pair in [["inventory","보유"],["order","발주"],["clear","정리"]]:
+	var row: HBoxContainer=HBoxContainer.new();v.modal_header.add_child(row)
+	for pair in [["inventory","보유"],["synergy","조합"],["order","발주"],["clear","정리"]]:
 		var target: String=pair[0]
 		var button: Button=v._button(pair[1],func():
 			if active=="inventory": v.inventory_scroll=v.modal_scroll.scroll_vertical
 			else: v.management_scroll[active]=v.modal_scroll.scroll_vertical
 			if target=="inventory": ShopInventoryView.open(v)
+			elif target=="synergy": ShopSynergyView.open(v)
 			else: open(v,target)
 		,target==active)
 		button.name="ManagementTab_"+target;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(button)

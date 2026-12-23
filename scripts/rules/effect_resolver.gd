@@ -28,7 +28,7 @@ static func metric(run: Dictionary, rule: Dictionary, self_id: String = "") -> i
 
 static func trigger(run: Dictionary, event: String) -> void:
 	for id in run.inventory:
-		var rule: Dictionary = ShopCatalog.item(id).effects.get("growth", {})
+		var rule: Dictionary = ShopItemRules.effects(run,id).get("growth", {})
 		if rule.get("event", "") == event:
 			var amount: int = growth_rate(run,id)
 			run.stacks[id] = int(run.stacks.get(id, 0)) + amount
@@ -40,14 +40,14 @@ static func trigger(run: Dictionary, event: String) -> void:
 
 static func growth_rate(run: Dictionary, id: String) -> int:
 	if not run.inventory.has(id): return 0
-	var rule: Dictionary = ShopCatalog.item(id).effects.get("growth",{})
+	var rule: Dictionary = ShopItemRules.effects(run,id).get("growth",{})
 	if rule.is_empty(): return 0
 	var amount: int = metric(run,rule,id)*int(rule.get("value",1))
 	if rule.event == "customer_start" and "growth" in run.supports and ShopCatalog.item(id).family == "magic": amount += 1
 	return amount
 
 static func condition(run: Dictionary, id: String) -> Dictionary:
-	var rule: Dictionary = ShopCatalog.item(id).effects.get("mult",{})
+	var rule: Dictionary = ShopItemRules.effects(run,id).get("mult",{})
 	if rule.is_empty(): return {}
 	var count: int = metric(run,rule,id)
 	return {"count":count,"required":int(rule.min),"active":count>=int(rule.min),"percent":int(rule.percent),"rule":rule}
@@ -55,12 +55,17 @@ static func condition(run: Dictionary, id: String) -> Dictionary:
 static func day_cash(run: Dictionary) -> int:
 	var amount: int = (350 if "day_bonus" in run.supports else 0)+ShopSupportRules.safe_cash(run)
 	for id in run.inventory:
-		amount += int(ShopCatalog.item(id).effects.get("day_cash", 0)) * int(run.inventory[id])
+		amount += int(ShopItemRules.effects(run,id).get("day_cash", 0)) * int(run.inventory[id])
 	return amount
 
 static func purchase_discount(run: Dictionary, family: String) -> int:
 	var amount: int = 0
 	for id in run.inventory:
-		var rule: Dictionary = ShopCatalog.item(id).effects.get("discount", {})
+		var rule: Dictionary = ShopItemRules.effects(run,id).get("discount", {})
 		if rule.get("family", "") in ["all", family]: amount += int(rule.get("value", 0)) * int(run.inventory[id])
 	return amount
+
+static func sale_trigger(run: Dictionary, sold_id: String, perfect: bool) -> void:
+	if not perfect: return
+	trigger(run,"perfect")
+	if ShopCatalog.item(sold_id).family=="gem": trigger(run,"gem_perfect")

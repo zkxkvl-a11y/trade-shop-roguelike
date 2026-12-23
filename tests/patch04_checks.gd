@@ -12,8 +12,8 @@ func fixture() -> ShopRunController:
 	return game
 func legacy_v3(data: Dictionary) -> Dictionary:
 	var old: Dictionary=data.duplicate(true);old.schema_version=3;old.game_version="0.3.0"
-	old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot")
-	for record in old.profile.records: record.erase("support_snapshot")
+	old.run.erase("item_rules_version");old.run.erase("goal_item");old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot");old.run.result.erase("build_snapshot")
+	for record in old.profile.records: record.erase("support_snapshot");record.erase("build_snapshot")
 	return old
 func write_fixture(path: String, value: Variant) -> void:
 	var f=FileAccess.open(path,FileAccess.WRITE);f.store_string(JSON.stringify(value));f.close()
@@ -151,7 +151,7 @@ func _initialize() -> void:
 		elif phase=="RESULT":game.abandon(run.action_seq)
 		var old: Dictionary=legacy_v3(game.data)
 		var migrated: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==4 and migrated.run.support_rules_version==1,"v3 migration "+phase)
+		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==5 and migrated.run.support_rules_version==1,"v3 migration "+phase)
 		for key in old.run:
 			if key=="result":continue
 			expect(migrated.run[key]==old.run[key],"v3 preserved "+phase+" "+key)

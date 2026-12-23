@@ -99,8 +99,8 @@ func sell(id: String, seq: int) -> bool:
 	if int(data.run.support_rules_version)==2: data.run.support_runtime.reserved_cash=0
 	if quote.perfect:
 		data.run.stats.perfect += 1
-		ShopEffects.trigger(data.run,"perfect")
-	data.run.next_bonus = int(ShopCatalog.item(id).effects.get("next_bonus",0))
+		ShopEffects.sale_trigger(data.run,id,true)
+	data.run.next_bonus = int(ShopItemRules.effects(data.run,id).get("next_bonus",0))
 	if int(data.run.support_rules_version)==2:
 		data.run.support_runtime.reserved_cash=ShopSupportRules.future_reservation(data.run,id)
 		data.run.support_runtime.previous_family=ShopCatalog.item(id).family
@@ -238,7 +238,7 @@ func abandon(seq: int) -> bool:
 func _finish(abandoned: bool) -> void:
 	ShopManagement.normal_mode(data.run)
 	data.run.phase = "RESULT"; data.run.abandoned = abandoned
-	data.run.result = {"support_snapshot":ShopSupportRules.snapshot(data.run),"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
+	data.run.result = {"build_snapshot":ShopSynergies.snapshot(data.run),"support_snapshot":ShopSupportRules.snapshot(data.run),"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
 	var found: bool = false
 	for record in data.profile.records:
 		if record.id == data.run.id: found = true
@@ -246,6 +246,11 @@ func _finish(abandoned: bool) -> void:
 		data.profile.records.push_front(data.run.result.duplicate(true))
 		if data.profile.records.size() > 10: data.profile.records.resize(10)
 		if not abandoned: data.profile.best = maxi(int(data.profile.best),int(data.run.cash))
+
+func pin_goal(id: String) -> void:
+	if data.run.is_empty() or (not id.is_empty() and not ShopCatalog.items.has(id)): return
+	data.run.goal_item=id
+	if persist_enabled: saver.save_data(data)
 
 func setting(key: String, value: bool) -> void:
 	if key not in ["sound","fast","reduce_motion"]: return

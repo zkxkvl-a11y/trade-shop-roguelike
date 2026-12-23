@@ -23,12 +23,16 @@ run_checked patch03 --headless --path . --script res://tests/patch03_checks.gd
 grep -q 'PATCH03_CHECKS_PASS' build/logs/patch03.log
 run_checked patch04 --headless --path . --script res://tests/patch04_checks.gd
 grep -q 'PATCH04_CHECKS_PASS' build/logs/patch04.log
+run_checked patch06 --headless --path . --script res://tests/patch06_checks.gd
+grep -q 'PATCH06_CHECKS_PASS' build/logs/patch06.log
 run_checked presentation --headless --verbose --path . --script res://tests/presentation_checks.gd
 grep -q 'PRESENTATION_CHECKS_PASS' build/logs/presentation.log
 run_checked layout --headless --path . --script res://tests/layout_checks.gd
 grep -q 'LAYOUT_CHECKS_PASS' build/logs/layout.log
+run_checked patch06_ui --headless --path . --script res://tests/patch06_ui_checks.gd
+grep -q 'PATCH06_UI_PASS' build/logs/patch06_ui.log
 run_checked startup --headless --path . --quit-after 3
 run_checked export --headless --path . --export-release Web build/web/index.html
 python3 scripts/prepare_pages.py build/web
-cat build/logs/core.log build/logs/patch02.log build/logs/patch03.log build/logs/patch04.log build/logs/layout.log
+cat build/logs/core.log build/logs/patch02.log build/logs/patch03.log build/logs/patch04.log build/logs/patch06.log build/logs/patch06_ui.log build/logs/layout.log
 grep 'PRESENTATION_CHECKS_PASS' build/logs/presentation.log

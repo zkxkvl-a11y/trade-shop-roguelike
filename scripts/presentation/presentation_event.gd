@@ -53,7 +53,7 @@ static func growth(before: Dictionary, after: Dictionary) -> Array:
 	var ids: Array=after.stacks.keys(); ids.sort()
 	for id in ids:
 		var delta: int=int(after.stacks[id])-int(before.stacks.get(id,0))
-		if delta>0: result.append({"id":id,"delta":delta,"text":"%s +%d" % [ShopCatalog.item(id).name,delta]})
+		if delta>0: result.append({"id":id,"delta":delta,"text":"%s %d→%d중첩" % [ShopCatalog.item(id).name,int(before.stacks.get(id,0)),int(after.stacks[id])]})
 	return result
 
 static func conditions(before: Dictionary, after: Dictionary) -> Array:
@@ -73,6 +73,9 @@ static func conditions(before: Dictionary, after: Dictionary) -> Array:
 		if had and not has_now:
 			result.append({"source_id":"loss_"+id,"items":[id],"delta":-1,"text":"%s 마지막 1개 제거" % ShopCatalog.item(id).name})
 			if int(before.stacks.get(id,0))>0: result.append({"source_id":"stacks_"+id,"items":[id],"delta":-1,"text":"공유 중첩 %d 소멸" % before.stacks[id]})
+	if ShopItemRules.amplifier(before)!=ShopItemRules.amplifier(after):
+		var active: bool=ShopItemRules.amplifier(after)
+		result.push_front({"source_id":"arrow_amplifier","items":["twin_crossbow","training_bow","thunder_bow"],"delta":1 if active else -1,"text":"쌍날쇠뇌 · 화살 가산 +20% "+("활성" if active else "해제")})
 	# Group by source: a single sign affecting ten goods is one event, not ten.
 	for support in ["stock_bundle","gem_display","variety_sign","perfect_copy"]:
 		if support in ["gem_display","variety_sign"]:

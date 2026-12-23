@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":4,"game_version":"0.5.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":5,"game_version":"0.6.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2,3]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -72,6 +72,11 @@ static func decode(raw: String) -> Variant:
 		parsed = migrate_v2(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==3 and _validate_v3(parsed).is_empty():
 		parsed = migrate_v3(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==4 and _validate_v4(parsed).is_empty():
+		parsed=migrate_v4(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==5 and parsed.get("run") is Dictionary and not parsed.run.is_empty():
+		var goal=parsed.run.get("goal_item","")
+		if goal is String and not goal.is_empty() and not ShopCatalog.items.has(goal): parsed.run.goal_item=""
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -167,6 +172,7 @@ static func valid_result(record: Variant) -> bool:
 	if not record.get("success",null) is bool or not record.get("abandoned",null) is bool or not integral(record.get("day",0),1,5): return false
 	for key in ["sales","buys","rerolls","bonuses","perfect"]:
 		if not integral(record.stats.get(key,-1),0,1000000000): return false
+	if record.has("build_snapshot") and not valid_build_snapshot(record.build_snapshot,record.inventory): return false
 	for id in record.inventory:
 		if not ShopCatalog.items.has(id) or not integral(record.inventory[id],1,3): return false
 	return true
@@ -249,8 +255,8 @@ static func valid_support_snapshot(value: Variant) -> bool:
 		seen.append(id)
 	return true
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v3(data,4)
+static func _validate_v4(data: Variant, schema: int = 4) -> String:
+	var error: String=_validate_v3(data,schema)
 	if not error.is_empty(): return error
 	for record in data.profile.records:
 		if not record.has("support_snapshot") or not valid_support_snapshot(record.support_snapshot): return "과거 지원 기록"
@@ -322,3 +328,31 @@ static func _validate_v3(data: Variant, schema: int = 3) -> String:
 		for id in run.buy_offers:
 			if not id in pool: return "발주 후보"
 	return ""
+
+static func migrate_v4(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=5;data.game_version="0.6.0"
+	if not data.run.is_empty():
+		data.run.item_rules_version=1;data.run.goal_item=""
+	return data
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v4(data,5)
+	if not error.is_empty(): return error
+	var run: Dictionary=data.run
+	if run.is_empty(): return ""
+	if not integral(run.get("item_rules_version",0),1,2): return "상품 규칙 버전"
+	if not run.get("goal_item",null) is String or (run.goal_item!="" and not ShopCatalog.items.has(run.goal_item)): return "목표 상품"
+	if int(run.item_rules_version)==1 and int(run.stacks.get("pearl_staff",0))>0: return "기존 판 물결 중첩"
+	return ""
+
+static func valid_build_snapshot(value: Variant, inventory: Dictionary) -> bool:
+	if value==null: return true
+	if not value is Dictionary or not integral(value.get("item_rules_version",0),1,2): return false
+	if not value.get("active") is Array or not value.get("stacks") is Dictionary or not value.get("amplifier") is bool: return false
+	if value.active.size()>36: return false
+	for id in value.active:
+		if not inventory.has(id): return false
+	for id in value.stacks:
+		if not inventory.has(id) or not integral(value.stacks[id],0,1000000): return false
+	return true
