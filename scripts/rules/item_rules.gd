@@ -28,6 +28,7 @@ static func description(run: Dictionary, id: String) -> String:
 	if version(run)>=2:
 		if id=="twin_crossbow": text+="\n원거리 4종이면 훈련활·천둥활의 화살 보유 가산 +20%. 쇠뇌 중복은 증폭하지 않아요."
 		if id=="pearl_staff": text+="\n보석 취향 적중 판매마다 공유 중첩 +1, 중첩당 기본가 +25G. 여러 개 보유해도 거래당 한 번."
+	if ShopNeeds.version(run)>=2: text=text.replace("취향 적중","요청 일치")
 	return text
 
 static func event_name(event: String) -> String:

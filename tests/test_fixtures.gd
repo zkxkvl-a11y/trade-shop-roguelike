@@ -1,0 +1,11 @@
+class_name ShopTestFixtures
+extends RefCounted
+
+# Historical tests manually construct different days/customers. Preserve their
+# original fixed-demand scenarios; PATCH08 independently covers real v2 visits.
+static func legacy_customers(run: Dictionary) -> void:
+	run.demand_rules_version=1;run.demand_rng_state="0"
+	run.visit_plan=[];run.visit_plan_day=0;run.last_variant_by_customer={}
+
+static func strip_demand_fields(run: Dictionary) -> void:
+	for key in ["demand_rules_version","demand_rng_state","visit_plan_day","visit_plan","last_variant_by_customer"]: run.erase(key)

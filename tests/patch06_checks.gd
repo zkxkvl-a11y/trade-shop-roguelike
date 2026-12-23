@@ -7,11 +7,12 @@ func expect(ok: bool, message: String) -> void:
 	if not ok: failures+=1;push_error("PATCH06: "+message)
 func fixture() -> ShopRunController:
 	var game=ShopRunController.new(false);game.start(77);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+	ShopTestFixtures.legacy_customers(game.run())
 	var run: Dictionary=game.run();run.cash=6000;run.condition={"id":"neutral"};run.supports=[];run.stacks={};run.next_bonus=0
 	return game
 func _initialize() -> void:
 	var game=fixture();var run: Dictionary=game.run()
-	expect(run.item_rules_version==2 and game.data.schema_version==5,"new run versions")
+	expect(run.item_rules_version==2 and game.data.schema_version==6,"new run versions")
 	run.inventory={"training_bow":1,"fire_arrow":1,"twin_crossbow":1,"green_bow":1};run.sale_offers=["training_bow","fire_arrow","twin_crossbow"]
 	var frozen: String=JSON.stringify(game.data)
 	expect(ShopPrices.sale(run,"training_bow",NEUTRAL).total==372,"180 + 160 + 32 = 372")
@@ -65,7 +66,7 @@ func _initialize() -> void:
 	for supports in [1,2]:
 		game=fixture();run=game.run();run.item_rules_version=1;run.support_rules_version=supports;run.inventory={"pearl_staff":1,"pebble_charm":1};run.sale_offers=["pearl_staff","pebble_charm"]
 		ShopEffects.sale_trigger(run,"pebble_charm",true);expect(not run.stacks.has("pearl_staff"),"legacy pearl has no growth")
-		var v4: Dictionary=game.data.duplicate(true);v4.schema_version=4;v4.game_version="0.5.0";v4.run.erase("item_rules_version");v4.run.erase("goal_item")
+		var v4: Dictionary=game.data.duplicate(true);v4.schema_version=4;v4.game_version="0.5.0";v4.run.erase("item_rules_version");v4.run.erase("goal_item");ShopTestFixtures.strip_demand_fields(v4.run)
 		var migrated: Dictionary=ShopSaveService.decode(JSON.stringify(v4))
 		expect(ShopSaveService.validate(migrated).is_empty() and migrated.run.item_rules_version==1 and migrated.run.support_rules_version==supports,"v4 migration independent policies")
 		for key in ["cash","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","support_runtime"]: expect(migrated.run[key]==v4.run[key],"migration keeps "+key)

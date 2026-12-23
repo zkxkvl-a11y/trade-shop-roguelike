@@ -1,0 +1,170 @@
+[
+  {
+    "id": "swordswoman_base",
+    "customer_id": "swordswoman",
+    "subtype": "sword",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "swordswoman_v1",
+    "customer_id": "swordswoman",
+    "subtype": "shield",
+    "variant": 1,
+    "title": "호위 준비"
+  },
+  {
+    "id": "swordswoman_v2",
+    "customer_id": "swordswoman",
+    "subtype": "axe",
+    "variant": 2,
+    "title": "개간 지원"
+  },
+  {
+    "id": "guard_base",
+    "customer_id": "guard",
+    "subtype": "shield",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "guard_v1",
+    "customer_id": "guard",
+    "subtype": "sword",
+    "variant": 1,
+    "title": "순찰 무장"
+  },
+  {
+    "id": "guard_v2",
+    "customer_id": "guard",
+    "subtype": "potion",
+    "variant": 2,
+    "title": "교대 휴식"
+  },
+  {
+    "id": "witch_base",
+    "customer_id": "witch",
+    "subtype": "wand",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "witch_v1",
+    "customer_id": "witch",
+    "subtype": "document",
+    "variant": 1,
+    "title": "연구 자료"
+  },
+  {
+    "id": "witch_v2",
+    "customer_id": "witch",
+    "subtype": "gem",
+    "variant": 2,
+    "title": "광물 관찰"
+  },
+  {
+    "id": "scholar_base",
+    "customer_id": "scholar",
+    "subtype": "document",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "scholar_v1",
+    "customer_id": "scholar",
+    "subtype": "wand",
+    "variant": 1,
+    "title": "실습 준비"
+  },
+  {
+    "id": "scholar_v2",
+    "customer_id": "scholar",
+    "subtype": "gem",
+    "variant": 2,
+    "title": "광물 표본"
+  },
+  {
+    "id": "hunter_base",
+    "customer_id": "hunter",
+    "subtype": "bow",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "hunter_v1",
+    "customer_id": "hunter",
+    "subtype": "arrow",
+    "variant": 1,
+    "title": "화살 보충"
+  },
+  {
+    "id": "hunter_v2",
+    "customer_id": "hunter",
+    "subtype": "supply",
+    "variant": 2,
+    "title": "야영 준비"
+  },
+  {
+    "id": "engineer_base",
+    "customer_id": "engineer",
+    "subtype": "crossbow",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "engineer_v1",
+    "customer_id": "engineer",
+    "subtype": "arrow",
+    "variant": 1,
+    "title": "탄종 조사"
+  },
+  {
+    "id": "engineer_v2",
+    "customer_id": "engineer",
+    "subtype": "document",
+    "variant": 2,
+    "title": "자료 수집"
+  },
+  {
+    "id": "herbalist_base",
+    "customer_id": "herbalist",
+    "subtype": "potion",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "herbalist_v1",
+    "customer_id": "herbalist",
+    "subtype": "supply",
+    "variant": 1,
+    "title": "응급 준비"
+  },
+  {
+    "id": "herbalist_v2",
+    "customer_id": "herbalist",
+    "subtype": "document",
+    "variant": 2,
+    "title": "자료 수집"
+  },
+  {
+    "id": "collector_base",
+    "customer_id": "collector",
+    "subtype": "gem",
+    "variant": 0,
+    "title": "기본 용무"
+  },
+  {
+    "id": "collector_v1",
+    "customer_id": "collector",
+    "subtype": "document",
+    "variant": 1,
+    "title": "서가 수집"
+  },
+  {
+    "id": "collector_v2",
+    "customer_id": "collector",
+    "subtype": "sword",
+    "variant": 2,
+    "title": "무구 수집"
+  }
+]

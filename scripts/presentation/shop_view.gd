@@ -232,13 +232,14 @@ func _home() -> void:
 	card.add_child(_wrap("5일 · 50명의 손님\n마지막에 현금 25,000G를 남겨보세요."))
 	card.add_child(_wrap("일반 상품은 팔아도 남아요.\n1회용 상품만 한 개씩 소모돼요.",26,MUTED))
 	if not game.run().is_empty() and game.run().phase != "RESULT":
+		if ShopNeeds.version(game.run())==1: content.add_child(_wrap("진행 중인 판은 기존 손님 요청 유지\n새 게임부터 다른 용무로 방문해요.",26,MUTED))
 		content.add_child(_button("이어 하기 · %d일차 %sG" % [game.run().day,_money(game.run().cash)],func(): on_home=false; _render(),true))
 	else:
 		content.add_child(_button("가게 열기",func(): _new_game(),true))
 	var row = HBoxContainer.new(); content.add_child(row)
 	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
 		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 07 / v0.7.0" % _money(game.data.profile.best),24,MUTED)
+	var footer = _label("최고 현금 %sG  ·  PATCH 08 / v0.8.0" % _money(game.data.profile.best),24,MUTED)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
 
 func _new_game() -> void:
@@ -420,7 +421,8 @@ func _records() -> void:
 
 func _settings() -> void:
 	var body=_popup("상점 메뉴")
-	body.add_child(_label("PATCH 06 · v0.6.0",26,MUTED))
+	if not game.run().is_empty() and ShopNeeds.version(game.run())==1: body.add_child(_wrap("진행 중인 판은 기존 손님 요청 유지\n새 게임부터 다른 용무로 방문해요.",26,MUTED))
+	body.add_child(_label("PATCH 08 · v0.8.0",26,MUTED))
 	if not game.run().is_empty() and ShopItemRules.version(game.run())==1: body.add_child(_wrap("기존 판의 상품 효과 유지 · 새 게임부터 신규 연결 적용",26,MUTED))
 	if not game.run().is_empty() and int(game.run().support_rules_version)==1: body.add_child(_wrap("진행 중인 판은 기존 지원 유지
 새 게임부터 신규 지원 적용",26,MUTED))

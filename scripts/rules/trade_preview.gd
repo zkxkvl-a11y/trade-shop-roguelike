@@ -28,7 +28,7 @@ static func buy(run: Dictionary, id: String, customer: Dictionary, replacement: 
 static func entry(kind: String, id: String, text: String, delta: int = 0, priority: int = 30) -> Dictionary:
 	return {"kind":kind,"id":id,"text":text,"delta":delta,"priority":priority}
 
-static func compare(before: Dictionary, after: Dictionary, customer: Dictionary, final_purchase: bool = false) -> Array:
+static func compare(before: Dictionary, after: Dictionary, customer: Dictionary, final_purchase: bool = false, include_prices: bool = true) -> Array:
 	var rows: Array = []
 	var ids: Array = before.inventory.keys()
 	for id in after.inventory:
@@ -48,7 +48,7 @@ static func compare(before: Dictionary, after: Dictionary, customer: Dictionary,
 		var is_active: bool = bool(new_condition.get("active",false))
 		if was_active != is_active:
 			rows.append(entry("condition",id,"%s 조건 %s" % [item.name,"달성 ×"+ShopPrices.ratio_text(new_condition.percent) if is_active else "해제"],1 if is_active else -1,10))
-		if had and has_now:
+		if had and has_now and include_prices:
 			var old_price: int = ShopPrices.sale(before,id,customer).total
 			var new_price: int = ShopPrices.sale(after,id,customer).total
 			if old_price != new_price:
