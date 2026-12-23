@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":6,"game_version":"0.8.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":7,"game_version":"0.9.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5,6]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -74,11 +74,13 @@ static func decode(raw: String) -> Variant:
 		parsed = migrate_v3(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==4 and _validate_v4(parsed).is_empty():
 		parsed=migrate_v4(parsed)
-	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
+	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6,7] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
 		var goal=parsed.run.get("goal_item","")
 		if goal is String and not goal.is_empty() and not ShopCatalog.items.has(goal): parsed.run.goal_item=""
 	if parsed is Dictionary and parsed.get("schema_version",0)==5 and _validate_v5(parsed).is_empty():
 		parsed=migrate_v5(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==6 and _validate_v6(parsed).is_empty():
+		parsed=migrate_v6(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -367,7 +369,21 @@ static func migrate_v5(old: Dictionary) -> Dictionary:
 		data.run.visit_plan=[];data.run.visit_plan_day=0;data.run.last_variant_by_customer={}
 	return data
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v5(data,6)
+static func _validate_v6(data: Variant, schema: int = 6) -> String:
+	var error: String=_validate_v5(data,schema)
 	if not error.is_empty() or data.run.is_empty(): return error
 	return ShopNeeds.validate(data.run)
+
+static func migrate_v6(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=7;data.game_version="0.9.0"
+	if not data.run.is_empty() and not data.run.last_sale.is_empty(): data.run.last_sale.effect_trace=null
+	return data
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v6(data,7)
+	if not error.is_empty() or data.run.is_empty(): return error
+	if not data.run.last_sale.is_empty():
+		if not data.run.last_sale.has("effect_trace"): return "거래 효과 기록 누락" # Required even for legacy null.
+		if not ShopEffectEvidence.valid(data.run.last_sale.effect_trace,data.run): return "거래 효과 기록"
+	return ""

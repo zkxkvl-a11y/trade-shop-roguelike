@@ -153,7 +153,7 @@ func _initialize() -> void:
 		elif phase=="RESULT":game.abandon(run.action_seq)
 		var old: Dictionary=legacy_v3(game.data)
 		var migrated: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==6 and migrated.run.support_rules_version==1,"v3 migration "+phase)
+		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==7 and migrated.run.support_rules_version==1,"v3 migration "+phase)
 		for key in old.run:
 			if key=="result":continue
 			expect(migrated.run[key]==old.run[key],"v3 preserved "+phase+" "+key)

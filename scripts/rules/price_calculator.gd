@@ -51,6 +51,7 @@ static func sale(run: Dictionary, id: String, customer: Dictionary) -> Dictionar
 	if bonus: reasons.append("적중 추가금 +%dG" % bonus)
 	var result: Dictionary={"market_price":market_price,"support_cash":extras.amount,"support_rows":extras.rows,"reserved_cash":extras.reserved,"future_cash":ShopSupportRules.future_reservation(run,id),"price":price,"bonus":bonus,"total":price+bonus,"perfect":perfect,"taste":taste_name,"taste_percent":taste,"reasons":reasons,"synergy":synergy,"synergy_boost":additions.boost,"growth":growth,"future":int(effect.get("next_bonus",0)),"base":base,"reserved":next,"numerator":numerator,"denominator":denominator}
 	result.merge(ShopNeeds.context(run,customer))
+	result.effect_rows=ShopEffectEvidence.price_rows(run,id,result)
 	return result
 
 static func buy(run: Dictionary, id: String) -> int:

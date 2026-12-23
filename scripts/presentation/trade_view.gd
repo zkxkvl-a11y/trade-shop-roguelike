@@ -20,7 +20,12 @@ static func item_row(v: Control,id: String,selling: bool,parent: Node,callback: 
 	if not selling:
 		var price: int=ShopPrices.buy(run,id)
 		first.add_child(v._label("%sG" % v._money(price),29,v.GOLD if price<=int(run.cash) else v.RED))
-	var effect: Label=v._label(ShopInsights.short_effect(run,id),26,v.CREAM); effect.name="EffectSummary"; effect.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; effect.custom_minimum_size.x=10; box.add_child(effect)
+	var goal_text: String=ShopBuildGoals.candidate(run,id) if not selling else ""
+	var effect: Label=v._label(goal_text if not goal_text.is_empty() else ShopInsights.short_effect(run,id),26,v.CREAM); effect.name="EffectSummary"; effect.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; effect.custom_minimum_size.x=10; box.add_child(effect)
+	if not goal_text.is_empty():
+		effect.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;effect.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		box.minimum_size_changed.connect(func():
+			if is_instance_valid(b): b.custom_minimum_size.y=maxf(130,box.get_combined_minimum_size().y+8))
 	var tag: String="%s · %s · %s · ×%d" % [ShopCatalog.SUBTYPES[item.subtype],ShopCatalog.RARITIES[int(item.rarity)],"1개 소모" if item.consumable else "반복",int(run.inventory.get(id,0))]
 	var tags: Label=v._label(tag,26,v.MUTED); tags.name="ItemTags";tags.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; tags.custom_minimum_size.x=10; box.add_child(tags)
 
@@ -83,6 +88,8 @@ static func impact_details(v: Control,body: VBoxContainer,id: String,replacement
 	body.add_child(v._wrap("마지막 매입 · 이후 판매 없음" if p.final else "남은 판매 %d회 · 재등장 보장 아님\n보유 효과 비교 · 손님 배율 적용 전" % p.remaining,26,v.MUTED))
 	if not p.final: body.add_child(v._wrap("새 보유 효과 · "+ShopItemRules.description(v.game.run(),id),26))
 	if p.entries.is_empty(): body.add_child(v._wrap("기존 조합의 현재 변화 없음"))
+	var goal_text: String=ShopBuildGoals.candidate(v.game.run(),id,replacement)
+	if not goal_text.is_empty(): body.add_child(v._wrap("목표 변화 · "+goal_text,26,v.GOLD))
 	for e in p.entries:
 		var text: String=e.text
 		if e.kind=="price": text="%s: %d→%dG" % [ShopCatalog.item(e.id).name,e.before,e.after]

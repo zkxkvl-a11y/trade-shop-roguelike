@@ -44,11 +44,14 @@ func _initialize() -> void:
  expect(ShopSaveService.validate(game.data).is_empty(),"fixture valid")
  write_fixture("res://build/management-save.json",game.data)
  write_fixture("res://build/legacy-v2-save.json",old_v2(game.data))
- # Pure preview includes fee-driven price losses and ownership changes.
+ # Pure management preview includes fee-driven ownership changes (PATCH09).
  var snapshot: String=JSON.stringify(game.data)
  var p: Dictionary=ShopManagement.preview(run,NEUTRAL,"wood_shield")
  expect(p.cash_after==900 and p.total_after==2,"clear cost and one copy")
- expect(p.entries.any(func(e):return e.kind=="price" and e.id=="knight_sword" and e.before==450 and e.after==300),"shield loss changes knight 450 to 300")
+ expect(p.entries.any(func(e):return e.kind=="condition" and e.id=="knight_sword" and e.delta==-1),"shield removal reports lost knight condition")
+ var without_shield: Dictionary=run.duplicate(true);ShopRunState.remove_copy(without_shield,"wood_shield")
+ expect(ShopPrices.sale(run,"knight_sword",NEUTRAL).total==450 and ShopPrices.sale(without_shield,"knight_sword",NEUTRAL).total==300,"underlying knight prices unchanged")
+ expect(not p.entries.any(func(e):return e.kind=="price"),"management no obsolete customer quote")
  expect(p.entries.any(func(e):return e.kind=="discount" and e.delta==-18 and "18→0G" in e.text),"discount loss preview")
  for family in ShopCatalog.FAMILIES:ShopOffers.ordered_pool(run,family);ShopManagement.preview(run,NEUTRAL)
  expect(JSON.stringify(game.data)==snapshot,"inspection/cancel leaves every field intact")
@@ -115,7 +118,7 @@ func _initialize() -> void:
  # Cash threshold, stack loss, permanent protection and no triggers.
  game=fixture();run=game.run();run.inventory={"moon_book":1};run.cash=1050
  p=ShopManagement.preview(run,NEUTRAL)
- expect(p.cash_after==850 and p.entries.any(func(e):return e.kind=="price" and e.before==455 and e.after==420),"order fee cash threshold preview")
+ expect(p.cash_after==850 and p.entries.any(func(e):return e.kind=="addend" and e.id=="moon_book" and e.delta==-35),"order fee cash threshold preview")
  for copies in [1,2]:
   game=fixture();run=game.run();run.inventory={"growth_staff":copies,"apprentice_sword":1};run.stacks={"growth_staff":7};run.next_bonus=35
   var before_offers: Array=run.buy_offers.duplicate();rng_before=run.rng_state
@@ -164,12 +167,12 @@ func _initialize() -> void:
   var old: Dictionary=old_v2(game.data)
   var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
   expect(ShopSaveService.validate(upgraded).is_empty(),"v2 phase migration "+phase)
-  expect(upgraded.schema_version==6 and upgraded.run.stats.services==0,"new schema and zero real historical fees "+phase)
+  expect(upgraded.schema_version==7 and upgraded.run.stats.services==0,"new schema and zero real historical fees "+phase)
   for key in ["cash","phase","day","customer_index","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","supports","schedule","ledger","day_ledger"]:
    expect(upgraded.run[key]==old.run[key],"v2 unchanged "+phase+" "+key)
   if phase=="BUY":
    restored=ShopRunController.new(false);restored.data=upgraded
-   game.data=ShopSaveService.migrate_v5(ShopSaveService.migrate_v4(ShopSaveService.migrate_v3(game.data)));run=game.run()
+   game.data=ShopSaveService.migrate_v6(ShopSaveService.migrate_v5(ShopSaveService.migrate_v4(ShopSaveService.migrate_v3(game.data))));run=game.run()
    game.reroll(run.action_seq);restored.reroll(restored.run().action_seq)
    expect(game.data==restored.data,"no management preserves all future fields exactly (dictionary order is not state)")
  # Invalid state/import boundaries cannot replace a live run.
@@ -188,8 +191,8 @@ func _initialize() -> void:
  for old in [JSON.parse_string(FileAccess.get_file_as_string("res://build/legacy-save.json")),old_v2(fixture().data)]:
   var saver=MemorySave.new();saver.raw=JSON.stringify(old);var original: String=saver.raw
   var loaded: Dictionary=saver.load_data()
-  expect(loaded.schema_version==6 and ShopSaveService.validate(loaded).is_empty(),"load legacy returns valid v6")
-  expect(saver.writes==1 and JSON.parse_string(saver.raw).schema_version==6,"load automatically persists v6 from JSON number")
+  expect(loaded.schema_version==7 and ShopSaveService.validate(loaded).is_empty(),"load legacy returns valid v6")
+  expect(saver.writes==1 and JSON.parse_string(saver.raw).schema_version==7,"load automatically persists v6 from JSON number")
   expect(saver.backup_raw==original and loaded.run.action_seq==int(old.run.action_seq),"load preserves raw backup and sequence")
   saver=MemorySave.new();saver.raw=original;saver.fail_write=true;saver.load_data()
   expect(not saver.last_error.is_empty() and saver.raw==original and saver.writes==0,"migration write failure keeps original and reports error")

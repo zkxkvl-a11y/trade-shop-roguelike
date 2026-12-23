@@ -202,6 +202,25 @@ class StageCanvas extends Control:
 			var gold: Color=Color("edc77b");gold.a=fade
 			draw_line(Vector2(size.x*.2,size.y*.34),Vector2(size.x*.8,size.y*.34),gold,3,true)
 			stamp(center,fade)
+		if v.action in ["sale","buy"] and p>=0.26 and p<=0.65:
+			connections(v.evidence,clampf(sin((p-0.26)/0.39*PI),0,1))
+	func connections(rows: Array, alpha: float) -> void:
+		var linked: Array=rows.filter(func(r: Dictionary): return ShopCatalog.items.has(r.target) and r.sources.any(func(id: String): return id!=r.target))
+		var shown: Array=ShopEffectEvidence.highlights(linked,2)
+		var icons: Array=[]
+		for r in shown:
+			if not r.target in icons: icons.append(r.target)
+			for source in r.sources:
+				if not source in icons and icons.size()<3: icons.append(source)
+		icons=icons.slice(0,3)
+		var positions: Dictionary={}
+		for i in range(icons.size()): positions[icons[i]]=Vector2(size.x/2+(i-(icons.size()-1)/2.0)*76,size.y*0.29)
+		for r in shown:
+			if not positions.has(r.target): continue
+			var color: Color=Color("df9c80" if r.amount<0 else "a4dbb5");color.a=alpha
+			for source in r.sources:
+				if source!=r.target and positions.has(source): draw_line(positions[source],positions[r.target],color,4,true)
+		for id in icons: item(id,positions[id],46,alpha)
 	func item(id: String,at: Vector2,side: float,alpha: float) -> void:
 		draw_texture_rect(ShopArt.icon(ShopCatalog.item(id).icon),Rect2(at-Vector2.ONE*side/2,Vector2.ONE*side),false,Color(1,1,1,alpha))
 	func portrait(index: int,at: Vector2,alpha: float) -> void:
