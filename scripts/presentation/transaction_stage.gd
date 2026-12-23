@@ -10,6 +10,7 @@ var canvas: StageCanvas
 var receipt: PanelContainer
 var title: Label
 var amount: Label
+var customer_line: Label
 var detail: Label
 var hint: Label
 var hint_panel: PanelContainer
@@ -29,7 +30,8 @@ func _ready() -> void:
 	receipt.add_theme_stylebox_override("panel",style)
 	var box=VBoxContainer.new();box.add_theme_constant_override("separation",5);receipt.add_child(box)
 	title=label(32,Color("ffe3a2"));amount=label(44,Color("fff2cf"));detail=label(26,Color("c2dcc4"))
-	box.add_child(title);box.add_child(amount);box.add_child(detail)
+	customer_line=label(26,Color("f7edcf"));customer_line.name="ReceiptReaction"
+	box.add_child(title);box.add_child(amount);box.add_child(customer_line);box.add_child(detail)
 	hint_panel=PanelContainer.new();hint_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(hint_panel)
 	var hint_style=StyleBoxFlat.new();hint_style.bg_color=Color("203c30");hint_style.border_color=Color("7b8765");hint_style.set_border_width_all(1);hint_style.set_corner_radius_all(16)
 	hint_style.content_margin_left=12;hint_style.content_margin_right=12;hint_style.content_margin_top=6;hint_style.content_margin_bottom=6
@@ -79,11 +81,13 @@ func update_frame(p: float, time: float, _swapped: bool) -> void:
 	receipt.modulate.a=1.0 if muted_motion else clampf((p-receipt_start)/0.08,0,1)*clampf((1-p)/0.10,0,1)
 	hint_panel.visible=time>=0.18 and not muted_motion and p<0.90
 	title.text=event.heading();amount.text=amount_text();detail.text="\n".join(event.detail_lines(visit_now))
+	customer_line.text=str(v.get("customer_reaction",""));customer_line.visible=not customer_line.text.is_empty() and not visit_now and not closing_now
 	if visit_now:
 		title.text="반가운 새 손님"
 		amount.text=ShopCatalog.customers[v.after.schedule[int(v.after.customer_index)]].name
-		var taste: Dictionary=ShopCatalog.customers[v.after.schedule[int(v.after.customer_index)]]
-		if detail.text.is_empty(): detail.text="원하는 상품 · "+ShopCatalog.SUBTYPES[taste.subtype]
+		var customer: Dictionary=ShopCatalog.customers[v.after.schedule[int(v.after.customer_index)]]
+		# The same request remains on the shop panel; visit growth stays in the receipt.
+		customer_line.text=ShopCustomerDialogue.request_text(v.after,customer);customer_line.show()
 	if closing_now:
 		title.text="%d일차 영업 마감" % int(v.after.day)
 		amount.text="마감 보너스 +%dG" % (int(v.after.cash)-int(v.transaction.cash))

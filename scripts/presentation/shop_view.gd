@@ -238,7 +238,7 @@ func _home() -> void:
 	var row = HBoxContainer.new(); content.add_child(row)
 	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
 		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 06 / v0.6.0" % _money(game.data.profile.best),24,MUTED)
+	var footer = _label("최고 현금 %sG  ·  PATCH 07 / v0.7.0" % _money(game.data.profile.best),24,MUTED)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
 
 func _new_game() -> void:
@@ -261,13 +261,14 @@ func _support_screen() -> void:
 func _trade_screen() -> void:
 	var run: Dictionary=game.run(); var selling: bool=run.phase=="SELL"; var customer: Dictionary=game.customer()
 	var portrait_panel=PanelContainer.new(); portrait_panel.add_theme_stylebox_override("panel",_style(Color(0.12,0.2,0.16,0.94),Color("738264"),1)); content.add_child(portrait_panel);portrait_panel.set_meta("dock","top")
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); portrait_panel.add_child(row)
-	var portrait=_texture(ShopArt.portrait(customer.icon),80);portrait.name="CustomerPortrait";row.add_child(portrait)
+	var dialogue_box=VBoxContainer.new();dialogue_box.add_theme_constant_override("separation",2);portrait_panel.add_child(dialogue_box)
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); dialogue_box.add_child(row)
+	var portrait=_texture(ShopArt.portrait(customer.icon),60);portrait.name="CustomerPortrait";row.add_child(portrait)
 	var person=VBoxContainer.new(); person.size_flags_horizontal=Control.SIZE_EXPAND_FILL; person.add_theme_constant_override("separation",0); row.add_child(person)
 	person.add_child(_label("%s · %s (%d/10)" % [customer.name,customer.title,int(run.customer_index)+1],26,GOLD))
-	person.add_child(_label("원함 %s ×%s" % [ShopCatalog.SUBTYPES[customer.subtype],"1.7" if run.condition.id=="precise" else "1.4"],26,CREAM))
-	if selling: person.add_child(_label("선호 %s · 기피 %s" % [ShopCatalog.FAMILIES[customer.like],ShopCatalog.FAMILIES[customer.dislike]],26,MUTED))
-	if selling and get_viewport_rect().size.y>=1180: person.add_child(_label(customer.line,26,MUTED))
+	person.add_child(_label("찾는 물건이 있어요" if selling else "손님의 물건도 살펴보세요",26,MUTED))
+	var speech: Label=_wrap(ShopCustomerDialogue.panel_text(run,customer),26,CREAM)
+	speech.name="CustomerSpeech";speech.custom_minimum_size.x=10;dialogue_box.add_child(speech)
 	var phase_row=HBoxContainer.new(); phase_row.set_meta("dock","top");content.add_child(phase_row)
 	var title_text: String="판매할 상품" if selling else "매입할 상품"
 	if not selling and run.management.offer_mode=="ordered": title_text=ShopCatalog.FAMILIES[run.management.offer_family]+" 발주"
@@ -439,7 +440,7 @@ func _settings() -> void:
 
 func _help() -> void:
 	var body=_popup("작은 상점 설명서")
-	for line in ["① 손님 취향을 보고 상품을 골라요. 카드 금액이 실제 받을 돈이에요.","② 반복 판매 상품은 팔아도 남아요. ‘1회용’만 한 개 사라져요.","③ 판매 뒤 3개 매물 중 하나를 사거나, 매입 없이 넘어가요.","④ 상품을 모으면 보유 수량·종류·중첩으로 조합이 강해져요. 카드를 고른 뒤 금액 줄을 눌러 자세히 봐요.","⑤ 재입고는 판매 60G, 매입 100G부터. 손님마다 각각 한 번, 기존 후보도 다시 나올 수 있어요.","⑥ 5일 50손님을 마치고 현금 25,000G면 성공! 중간에 목표를 넘겨도 끝까지 영업해요."]:
+	for line in ["① 손님의 말을 읽고 상품을 골라요. 고른 상품의 거래 수령액을 확인한 뒤 확정해요.","② 반복 판매 상품은 팔아도 남아요. ‘1회용’만 한 개 사라져요.","③ 판매 뒤 손님의 반응을 보며 매물 하나를 사거나, 매입 없이 넘어가요.","④ 상품을 모으면 보유 수량·종류·중첩으로 조합이 강해져요. 카드를 고른 뒤 금액 줄을 눌러 자세히 봐요.","⑤ 재입고는 판매 60G, 매입 100G부터. 손님마다 각각 한 번, 기존 후보도 다시 나올 수 있어요.","⑥ 5일 50손님을 마치고 현금 25,000G면 성공! 중간에 목표를 넘겨도 끝까지 영업해요."]:
 		body.add_child(_wrap(line,28))
 
 func _abandon_confirm() -> void:
@@ -520,7 +521,7 @@ func _process(delta: float) -> void:
 	if diagnostic_clock<0.10: return
 	diagnostic_clock=0
 	var container: Control=modal if is_instance_valid(modal) else content
-	var scrolls: Array=[];var buttons: Array=[]
+	var scrolls: Array=[];var buttons: Array=[];var labels: Array=[]
 	for sc in container.find_children("*","ScrollContainer",true,false):
 		var r: Rect2=sc.get_global_rect()
 		scrolls.append({"name":str(sc.name),"value":sc.scroll_vertical,"max":maxf(0,sc.get_v_scroll_bar().max_value-sc.get_v_scroll_bar().page),"x":r.position.x,"y":r.position.y,"w":r.size.x,"h":r.size.y})
@@ -531,5 +532,9 @@ func _process(delta: float) -> void:
 			if parent is ScrollContainer: scroll_name=str(parent.name);break
 			parent=parent.get_parent()
 		buttons.append({"scroll":scroll_name,"name":str(b.name),"text":b.text,"x":r.get_center().x,"y":r.get_center().y,"w":r.size.x,"h":r.size.y,"disabled":b.disabled})
-	var snapshot: Dictionary={"canvas":[get_viewport_rect().size.x,get_viewport_rect().size.y],"scrolls":scrolls,"buttons":buttons,"selected":selected,"support":selected_support,"locked":input_locked}
+	# Diagnostic mirrors rendered text only; no hidden customer/rule data is published.
+	for label in container.find_children("*","Label",true,false):
+		var r: Rect2=label.get_global_rect()
+		labels.append({"name":str(label.name),"text":label.text,"x":r.position.x,"y":r.position.y,"w":r.size.x,"h":r.size.y})
+	var snapshot: Dictionary={"canvas":[get_viewport_rect().size.x,get_viewport_rect().size.y],"scrolls":scrolls,"buttons":buttons,"labels":labels,"selected":selected,"support":selected_support,"locked":input_locked}
 	JavaScriptBridge.eval("document.getElementById('canvas').dataset.hanmokUi="+JSON.stringify(JSON.stringify(snapshot)))

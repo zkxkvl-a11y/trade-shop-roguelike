@@ -21,6 +21,11 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  fs.mkdirSync('build/screenshots',{recursive:true});
  const ready=async()=>{stage('main ready');currentPage=page;await page.bringToFront();await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
+ const rendered=async()=>{
+  await page.waitForFunction(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi).labels?.length);
+  return page.evaluate(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi));
+ };
+ const dialogueData=JSON.parse(fs.readFileSync('data/customer_dialogues.json','utf8'));
  const click=async(phase,predicate,size='360x800',targetPage=page)=>{
   // Headless background tabs can suspend requestAnimationFrame; keep the UI wait bounded.
   stage('click '+phase+' '+size);currentPage=targetPage;
@@ -69,13 +74,27 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.phase==='SELL');
  stage('initial support committed');
  const before=await saved();
+ const initialUi=await rendered();
+ const request=initialUi.labels.find(x=>x.name==='CustomerSpeech');
+ assert(request && dialogueData[before.run.schedule[before.run.customer_index]].requests.some(x=>x.text===request.text),'authored request visible');
+ assert(!initialUi.labels.some(x=>/^이번 거래 수령|^원함 |^선호 |^기피 |^[\d,]+G$/.test(x.text)),'no all-candidate quotes or answer table');
+ for(const tag of initialUi.labels.filter(x=>x.name==='ItemTags'))assert(!/좋아함|보통|꺼려함|취향 적중/.test(tag.text),'no card judgements');
  await page.screenshot({path:'build/screenshots/03-sell-360x800.png'});
  await click('SELL',b=>b.name.startsWith('Offer_'));
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi).labels.some(x=>x.text.startsWith('이번 거래 수령')));
+ const selectedUi=await rendered();
+ const offeredAmount=Number(selectedUi.labels.find(x=>x.text.startsWith('이번 거래 수령')).text.match(/수령 ([\d,]+)G/)[1].replaceAll(',',''));
+ assert.equal(selectedUi.labels.find(x=>x.name==='CustomerSpeech').text,request.text,'selection preserves request');
+ assert.deepEqual(await saved(),before,'selection reveals quote without committing');
  await page.screenshot({path:'build/screenshots/03-selected-sale.png'});
  await click('SELL',b=>b.text==='판매 확정');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.phase==='BUY');
  const afterSale=await saved();
  assert.equal(afterSale.run.cash-before.run.cash,afterSale.run.last_sale.total);
+ assert.equal(afterSale.run.last_sale.total,offeredAmount,'selected quote matches actual receipt');
+ const reactionKey=afterSale.run.last_sale.perfect?'perfect':({'좋아함':'like','보통':'neutral','꺼려함':'dislike'}[afterSale.run.last_sale.taste]);
+ const reactionText=dialogueData[before.run.schedule[before.run.customer_index]].reactions[reactionKey];
+ await page.waitForFunction(text=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi).labels.some(x=>x.name==='CustomerSpeech'&&x.text===text),reactionText);
  assert.equal(afterSale.run.action_seq,before.run.action_seq+1);
  await page.screenshot({path:'build/screenshots/04-buy-360x800.png'});
  await click('BUY',b=>b.name.startsWith('Offer_'));
@@ -94,6 +113,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await page.reload();await ready();
  assert.deepEqual(await saved(),afterSale,'reload must preserve candidates, RNG, cash and stacks');
  await click('HOME',b=>b.text==='가게 열기'); // The Continue button occupies the same row.
+ assert.equal((await rendered()).labels.find(x=>x.name==='CustomerSpeech').text,reactionText,'committed reaction survives reload');
  await page.screenshot({path:'build/screenshots/05-restored-buy.png'});
  // One purchase, or an explicit skip if no offered item is affordable.
  const index=afterSale.run.buy_offers.findIndex(id=>{
@@ -271,7 +291,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  assert.equal(finalCommitted.run.phase,'RESULT');
  assert.deepEqual(p5Errors,[],'presentation Web runtime errors');await p5.close();
  await require('./patch06_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
  console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore, native Web touch/goal/synergy');
  clearTimeout(deadline);await browser.close();server?.kill();
 })().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});

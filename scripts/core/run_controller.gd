@@ -106,7 +106,7 @@ func sell(id: String, seq: int) -> bool:
 		data.run.support_runtime.previous_family=ShopCatalog.item(id).family
 	if ShopCatalog.item(id).consumable: ShopRunState.remove_copy(data.run,id)
 	data.run.last_sale = {"id":id,"total":quote.total,"taste":quote.taste,"perfect":quote.perfect}
-	last_feedback = {"text":"+%dG · %s" % [quote.total,quote.taste],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
+	last_feedback = {"text":"+%dG · %s" % [quote.total,ShopCustomerDialogue.reaction(customer(),quote)],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
 	data.run.phase = "BUY"
 	data.run.buy_offers = ShopOffers.buy(data.run,rng)
 	_present("sale",before,data.run,{"item":id,"quote":quote})
