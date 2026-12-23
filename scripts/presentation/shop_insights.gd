@@ -15,20 +15,8 @@ static func metric_name(rule: Dictionary) -> String:
 	return "보유 조건"
 
 static func short_effect(run: Dictionary,id: String) -> String:
-	var effect: Dictionary=ShopCatalog.item(id).effects
-	var condition: Dictionary=ShopEffects.condition(run,id)
-	if not condition.is_empty():
-		return "%s %d/%d · ×%s %s" % [metric_name(condition.rule).replace(" 종류","종").replace(" 개수",""),condition.count,condition.required,ShopPrices.ratio_text(condition.percent),"활성" if condition.active else "대기"]
-	if effect.has("growth"):
-		return "축적 %d · 기본가 +%dG" % [int(run.stacks.get(id,0)),int(run.stacks.get(id,0))*int(effect.stack_value)]
-	if effect.has("add"):
-		return "%s %d · 기본가 +%dG" % [metric_name(effect.add).replace(" 종류","종").replace(" 개수","개"),ShopEffects.metric(run,effect.add,id),ShopEffects.metric(run,effect.add,id)*int(effect.add.value)]
-	if effect.has("discount"):
-		return "%s 정액 할인 %dG/개" % ["전체" if effect.discount.family=="all" else ShopCatalog.FAMILIES[effect.discount.family],effect.discount.value]
-	if effect.has("day_cash"): return "보유 중 마감 +%dG/개" % effect.day_cash
-	if effect.has("next_bonus"): return "다음 판매 기본가 +%dG" % effect.next_bonus
-	if effect.has("perfect_cash"): return "취향 적중 추가 +%dG" % effect.perfect_cash
-	return "반복 판매 상품"
+	var lines: Array=ShopSynergies.lines(run,id)
+	return " · ".join(lines.slice(0,2)) if not lines.is_empty() else "반복 판매 상품"
 
 static func conditions(run: Dictionary) -> Array:
 	var rows: Array=[]

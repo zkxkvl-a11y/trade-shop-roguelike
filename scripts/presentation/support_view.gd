@@ -38,9 +38,9 @@ static func screen(v: Control) -> void:
 	box.add_child(v._label("시작할 방향을 골라요" if initial else "%d일차 영업 준비" % run.day,32,v.GOLD))
 	box.add_child(v._wrap(ShopCatalog.condition_text(run.condition),26,v.MUTED))
 	box.add_child(v._wrap("하나 선택 후 아래에서 확정해요." if initial else "현재 보유 기준 · 손님 배율 제외",26))
-	var scroll: ScrollContainer=ScrollContainer.new();scroll.name="SupportScroll"
+	var scroll: ShopScroll=ShopScroll.new();scroll.view=v;scroll.name="SupportScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size=Vector2(0,minf(580,v.get_viewport_rect().size.y-350))
+	scroll.custom_minimum_size=Vector2.ZERO;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	v.content.add_child(scroll);v.support_scroll=scroll
 	var body: VBoxContainer=VBoxContainer.new();body.size_flags_horizontal=Control.SIZE_EXPAND_FILL;body.add_theme_constant_override("separation",8);scroll.add_child(body)
 	var seq: int=int(run.action_seq)
@@ -77,6 +77,7 @@ static func screen(v: Control) -> void:
 
 static func chain_status(run: Dictionary) -> String:
 	var parts: Array=[]
+	if int(run.get("next_bonus",0)): parts.append("다음 기본가 +%dG" % run.next_bonus)
 	if ShopSupportRules.enabled(run,"family_relay"):
 		var previous: String=ShopSupportRules.previous(run)
 		parts.append("직전 "+(ShopCatalog.FAMILIES[previous] if not previous.is_empty() else "없음"))

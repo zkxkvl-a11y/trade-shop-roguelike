@@ -39,8 +39,7 @@ static func families(run: Dictionary) -> int:
 	return found.size()
 
 static func growth_target(id: String) -> bool:
-	var item: Dictionary=ShopCatalog.item(id)
-	return item.family=="magic" and item.effects.get("growth",{}).get("event","")=="customer_start"
+	return id in ["growth_staff","cosmic_staff"] # The existing support targets stay fixed.
 
 static func copy_growth(run: Dictionary, id: String) -> int:
 	return int(config("perfect_copy").stacks) if enabled(run,"perfect_copy") and run.inventory.has(id) and growth_target(id) else 0

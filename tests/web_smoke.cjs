@@ -8,11 +8,12 @@ const presentationGeometry=JSON.parse(fs.readFileSync('build/presentation_geomet
 for(const key of Object.keys(geometry))Object.assign(geometry[key],presentationGeometry[key]);
 const baseUrl=process.env.SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
 const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.server','8765','--directory','build/web'],{stdio:'ignore'});
+const pageUrl=new URL(baseUrl);pageUrl.searchParams.set('ui_probe','1');
 let currentStage='launch',currentPage=null;
 const stage=name=>{currentStage=name;console.log('WEB_SMOKE_STAGE:',name)};
-const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},360000);
+const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},480000);
 (async()=>{
- const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
  const errors=[];
  page.on('pageerror',e=>errors.push(String(e)));
@@ -26,10 +27,28 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
   await targetPage.bringToFront();
   await targetPage.waitForTimeout(100);
   const f=geometry[size][phase]; const target=f.buttons.find(predicate); assert(target,'UI target '+phase);
+  await targetPage.waitForFunction(()=>document.querySelector('#canvas')?.dataset.hanmokUi);
+  let live=await targetPage.evaluate(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi));
+  const pick=g=>{
+   let b=g.buttons.find(x=>x.name===target.name && !x.name.startsWith('@')) || g.buttons.find(x=>x.text===target.text && target.text);
+   if(!b && target.name.startsWith('Offer_'))b=g.buttons.filter(x=>x.name.startsWith('Offer_'))[f.buttons.filter(x=>x.name.startsWith('Offer_')).indexOf(target)];
+   if(!b && target.name.startsWith('Support_'))b=g.buttons.filter(x=>x.name.startsWith('Support_'))[f.buttons.filter(x=>x.name.startsWith('Support_')).indexOf(target)];
+   if(!b && target.text==='가게 열기')b=g.buttons.find(x=>x.text.startsWith('이어 하기'));
+   return b;
+  };
+  let actual=pick(live);assert(actual,'Live UI target '+phase+' '+target.name+' '+target.text);
   const box=await targetPage.locator('#canvas').boundingBox();
+  for(let attempt=0;attempt<4;attempt++){
+   const sc=live.scrolls.find(x=>x.name===actual.scroll);
+   if(!sc || (actual.y>sc.y+10 && actual.y<sc.y+sc.h-10))break;
+   await targetPage.mouse.move(box.x+(sc.x+sc.w/2)/live.canvas[0]*box.width,box.y+(sc.y+sc.h/2)/live.canvas[1]*box.height);
+   await targetPage.mouse.wheel(0,(actual.y-(sc.y+sc.h/2))/live.canvas[1]*box.height);
+   await targetPage.waitForTimeout(250);
+   live=await targetPage.evaluate(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi));actual=pick(live);
+  }
   const commits=target.name==='ConfirmSupport'||target.name==='ConfirmManagement'||['판매 확정','매입 확정','매입 없이 다음 손님','내일 영업 준비'].includes(target.text)||target.text.startsWith('재입고 ');
   const seq=await targetPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.run.action_seq);
-  await targetPage.mouse.click(box.x+target.x/f.canvas[0]*box.width,box.y+target.y/f.canvas[1]*box.height);
+  await targetPage.mouse.click(box.x+actual.x/live.canvas[0]*box.width,box.y+actual.y/live.canvas[1]*box.height);
   if(commits)await targetPage.waitForFunction(previous=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.run.action_seq===previous+1,seq,{timeout:10000});
   await targetPage.waitForFunction(()=>document.querySelector('#canvas')?.dataset.hanmokInputReady==='1',null,{timeout:10000});
   await targetPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -38,7 +57,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  assert.equal(versionResponse.status(),200,'deployed version must be reachable');
  const deployedVersion=await versionResponse.json();
  if(process.env.EXPECTED_COMMIT) assert.equal(deployedVersion.commit,process.env.EXPECTED_COMMIT,'public commit must match verified main');
- await page.goto(baseUrl);await ready();
+ await page.goto(pageUrl.href);await ready();
  await page.screenshot({path:'build/screenshots/01-home-360x800.png'});
  await click('HOME',b=>b.text==='가게 열기');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.run.phase==='INITIAL_SUPPORT');
@@ -104,13 +123,13 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  currentPage=legacyPage;
  const legacyErrors=[];legacyPage.on('pageerror',e=>legacyErrors.push(String(e)));
  legacyPage.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))legacyErrors.push(m.text())});
- await legacyPage.goto(baseUrl);
+ await legacyPage.goto(pageUrl.href);
  await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
  await legacyPage.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},legacy);
  await legacyPage.reload();await legacyPage.locator('#status').waitFor({state:'detached',timeout:60000});
- await legacyPage.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===4,{},{timeout:15000}).catch(async e=>{console.error('Legacy startup errors',legacyErrors);await legacyPage.screenshot({path:'build/screenshots/07-legacy-failure.png'});throw e});
+ await legacyPage.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===5,{},{timeout:15000}).catch(async e=>{console.error('Legacy startup errors',legacyErrors);await legacyPage.screenshot({path:'build/screenshots/07-legacy-failure.png'});throw e});
  const migrated=await legacyPage.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
- assert.equal(migrated.schema_version,4);assert.equal(migrated.run.ledger.partial,true);
+ assert.equal(migrated.schema_version,5);assert.equal(migrated.run.ledger.partial,true);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule'])assert.deepEqual(migrated.run[key],legacy.run[key],'legacy field '+key);
  for(const key of Object.keys(legacy.run.stats))assert.deepEqual(migrated.run.stats[key],legacy.run.stats[key],'legacy stat '+key);
  assert.equal(migrated.run.stats.services,0);
@@ -126,11 +145,11 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  mg.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))mgErrors.push(m.text())});
  const mgReady=async()=>{stage('management ready');currentPage=mg;await mg.bringToFront();await mg.locator('#status').waitFor({state:'detached',timeout:60000});await mg.screenshot({path:'build/screenshots/08-management-home.png'})};
  const mgSaved=()=>mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
- await mg.goto(baseUrl);await mgReady();
+ await mg.goto(pageUrl.href);await mgReady();
  await mg.evaluate(old=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(old));localStorage.removeItem('hanmok_shop_v1_backup')},oldV2);
  await mg.reload();await mgReady();
- await mg.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===4,{},{timeout:15000}).catch(async e=>{console.error('Management startup errors',mgErrors);await mg.screenshot({path:'build/screenshots/08-v2-failure.png'});throw e});
- const v3=await mgSaved();assert.equal(v3.schema_version,4);
+ await mg.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.schema_version===5,{},{timeout:15000}).catch(async e=>{console.error('Management startup errors',mgErrors);await mg.screenshot({path:'build/screenshots/08-v2-failure.png'});throw e});
+ const v3=await mgSaved();assert.equal(v3.schema_version,5);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger'])assert.deepEqual(v3.run[key],oldV2.run[key],'v2 preserved '+key);
  assert.deepEqual(await mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV2,'original v2 backup');
  await click('HOME',b=>b.text==='가게 열기','360x800',mg);
@@ -171,7 +190,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const p4Ready=async(label='restore')=>{stage('support ready '+label);currentPage=p4;await p4.bringToFront();await p4.locator('#status').waitFor({state:'detached',timeout:60000});await p4.waitForTimeout(250)};
  const p4Saved=()=>p4.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
  const inject=async file=>{const data=JSON.parse(fs.readFileSync(file,'utf8'));await p4.evaluate(d=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(d));localStorage.removeItem('hanmok_shop_v1_backup')},data);await p4.reload();await p4Ready(file);return data};
- await p4.goto(baseUrl);await p4Ready();
+ await p4.goto(pageUrl.href);await p4Ready();
  const daily=await inject('build/support-save.json');
  await click('HOME',b=>b.text==='가게 열기','360x800',p4);
  await p4.screenshot({path:'build/screenshots/14-daily-supports.png'});
@@ -182,7 +201,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const chosenSupport=await p4Saved();assert.equal(chosenSupport.run.phase,'SELL');assert.deepEqual(chosenSupport.run.supports,['life_chain']);assert.equal(chosenSupport.run.action_seq,daily.run.action_seq+1);
  await p4.reload();await p4Ready();assert.deepEqual(await p4Saved(),chosenSupport,'chosen support and schedule restore');
  const oldV3=await inject('build/legacy-v3-save.json');
- const upgradedV3=await p4Saved();assert.equal(upgradedV3.schema_version,4);assert.equal(upgradedV3.run.support_rules_version,1);
+ const upgradedV3=await p4Saved();assert.equal(upgradedV3.schema_version,5);assert.equal(upgradedV3.run.support_rules_version,1);
  for(const key of ['cash','phase','day','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger','management'])assert.deepEqual(upgradedV3.run[key],oldV3.run[key],'v3 preserved '+key);
  assert.deepEqual(await p4.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV3,'original v3 backup');
  stage('p4 chain load');
@@ -213,7 +232,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  p5.on('console',m=>{if(m.type()==='error'||/SCRIPT ERROR|Parse Error/.test(m.text()))p5Errors.push(m.text())});
  const p5Ready=async()=>{await p5.bringToFront();await p5.locator('#status').waitFor({state:'detached',timeout:60000});await p5.waitForFunction(()=>document.querySelector('#canvas')?.dataset.hanmokInputReady==='1')};
  const p5Saved=()=>p5.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
- await p5.goto(baseUrl);await p5Ready();
+ await p5.goto(pageUrl.href);await p5Ready();
  const p5Load=async kind=>{
   stage('p5 '+kind);currentPage=p5;
   const data=JSON.parse(fs.readFileSync('build/presentation-'+kind+'.json','utf8'));
@@ -251,7 +270,8 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  assert.deepEqual(await p5Saved(),finalCommitted,'final result transition cannot pay twice');
  assert.equal(finalCommitted.run.phase,'RESULT');
  assert.deepEqual(p5Errors,[],'presentation Web runtime errors');await p5.close();
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
- console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore');
+ await require('./patch06_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore, native Web touch/goal/synergy');
  clearTimeout(deadline);await browser.close();server?.kill();
 })().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});

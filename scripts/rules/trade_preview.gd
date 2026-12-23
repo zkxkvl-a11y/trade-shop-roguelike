@@ -57,8 +57,8 @@ static func compare(before: Dictionary, after: Dictionary, customer: Dictionary,
 		var old_rate: int = ShopEffects.growth_rate(before,id)
 		var new_rate: int = ShopEffects.growth_rate(after,id)
 		if old_rate != new_rate:
-			var event: String = str(item.effects.growth.event)
-			rows.append(entry("growth",id,"%s · %s %d→%d" % [item.name,"손님당" if event=="customer_start" else "적중 때",old_rate,new_rate],new_rate-old_rate,30))
+			var event: String = str(ShopItemRules.effects(after if has_now else before,id).growth.event)
+			rows.append(entry("growth",id,"%s · %s %d→%d" % [item.name,ShopItemRules.event_name(event),old_rate,new_rate],new_rate-old_rate,30))
 	if not final_purchase:
 		for id in ids:
 			var old_copy: int=ShopSupportRules.copy_growth(before,id)
@@ -101,18 +101,24 @@ static func sale_risks(run: Dictionary, id: String, customer: Dictionary) -> Arr
 	return compare(run,after,customer).filter(func(row: Dictionary): return int(row.delta)<0)
 
 static func summary(rows: Array, maximum: int = 2) -> Array:
+	var chosen: Array=[]
+	var negative: Array=rows.filter(func(row: Dictionary): return int(row.delta)<0)
+	if not negative.is_empty() and maximum>0: chosen.append(negative[0])
+	for row in rows:
+		if chosen.size()>=maximum: break
+		if not row in chosen: chosen.append(row)
 	var result: Array=[]
-	for row in rows.slice(0,maximum): result.append(str(row.text))
-	var negatives: int=0
-	var shown_negative: bool=false
-	for i in range(rows.size()):
-		if int(rows[i].delta)<0:
-			negatives+=1
-			if i<maximum: shown_negative=true
-	if rows.size()>maximum and not result.is_empty():
-		result[result.size()-1]="변화 %d개 · " % rows.size()+("불리한 변화 %d개" % negatives if negatives else "상세 보기")
-		return result
-	if negatives>0 and not shown_negative:
-		if result.size()>=maximum: result.pop_back()
-		result.append("불리한 변화 %d개 · 상세 확인" % negatives)
+	for row in chosen: result.append(("불리한 변화 · " if int(row.delta)<0 else "")+str(row.text))
+	if rows.size()>chosen.size() and not result.is_empty(): result[-1]+=" · 외 %d개" % (rows.size()-chosen.size())
 	return result
+
+static func sale_growth(run: Dictionary, id: String, customer: Dictionary) -> Array:
+	var after: Dictionary=run.duplicate(true)
+	ShopEffects.sale_trigger(after,id,ShopPrices.sale(run,id,customer).perfect)
+	var rows: Array=[]
+	var ids: Array=after.stacks.keys();ids.sort()
+	for target in ids:
+		var before_count: int=int(run.stacks.get(target,0))
+		var next_count: int=int(after.stacks[target])
+		if next_count>before_count: rows.append({"id":target,"before":before_count,"after":next_count,"text":"%s 중첩 %d→%d" % [ShopCatalog.item(target).name,before_count,next_count]})
+	return rows

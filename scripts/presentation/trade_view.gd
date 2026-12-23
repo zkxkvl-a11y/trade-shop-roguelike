@@ -17,7 +17,8 @@ static func item_row(v: Control,id: String,selling: bool,parent: Node,callback: 
 	row.add_child(v._texture(ShopArt.icon(item.icon),64))
 	var box: VBoxContainer=VBoxContainer.new(); box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; box.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.add_theme_constant_override("separation",0); row.add_child(box)
 	var first: HBoxContainer=HBoxContainer.new(); first.mouse_filter=Control.MOUSE_FILTER_IGNORE; box.add_child(first)
-	var name_label: Label=v._label(item.name,28,v.CREAM); name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; first.add_child(name_label)
+	var name_label: Label=v._label(item.name,28,v.CREAM); name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; if not selling and ShopSynergies.helps_goal(run,id): name_label.text="목표 · "+item.name
+	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; first.add_child(name_label)
 	first.add_child(v._label("%sG" % v._money(price),29,v.GOLD if selling or price<=int(run.cash) else v.RED))
 	var effect: Label=v._label(ShopInsights.short_effect(run,id),26,v.CREAM); effect.name="EffectSummary"; effect.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; effect.custom_minimum_size.x=10; box.add_child(effect)
 	var tag: String="%s · %s · ×%d" % [ShopCatalog.RARITIES[int(item.rarity)],"1개 소모" if item.consumable else "반복",int(run.inventory.get(id,0))]
@@ -40,7 +41,10 @@ static func selection(v: Control) -> void:
 			if not risks.is_empty(): lines.append_array(ShopPreview.summary(risks))
 			elif quote.future or quote.future_cash: lines.append("다음 판매 예약 · 기본 +%dG / 고정 +%dG" % [quote.future,quote.future_cash])
 			elif quote.support_cash or quote.reserved_cash: lines.append("지원 +%dG · 포장 예약 +%dG 포함" % [quote.support_cash,quote.reserved_cash])
-			else: lines.append(ShopInsights.short_effect(run,id))
+			else:
+				var growing: Array=ShopPreview.sale_growth(run,id,v.game.customer())
+				lines.append(growing[0].text if not growing.is_empty() else ShopInsights.short_effect(run,id))
+				if int(run.day)==5 and int(run.customer_index)==9: lines.append("마지막 판매 · 이후 판매 없음")
 		else:
 			var impact: Dictionary=ShopPreview.buy(run,id,v.game.customer())
 			lines.append("%s · 현재 손님 가정" % ("%dG 부족" % -int(impact.cash_after) if impact.cash_after<0 else "남는 %sG" % v._money(impact.cash_after)))
@@ -70,7 +74,7 @@ static func impact_details(v: Control,body: VBoxContainer,id: String,replacement
 	if p.needs_replacement:
 		body.add_child(v._wrap("교체품을 고르면 정확한 조합 변화가 표시돼요.",26,v.RED)); return
 	body.add_child(v._wrap("마지막 매입 · 이후 판매 없음" if p.final else "현재 손님 가정 · 매입 직후 비교\n다음 손님 취향·성장은 아직 적용하지 않아요.",26,v.MUTED))
-	if not p.final: body.add_child(v._wrap("이 상품 환산 판매가 %dG\n%s" % [p.new_price,ShopCatalog.item(id).description],26))
+	if not p.final: body.add_child(v._wrap("이 상품 환산 판매가 %dG\n%s" % [p.new_price,ShopItemRules.description(v.game.run(),id)],26))
 	if p.entries.is_empty(): body.add_child(v._wrap("기존 조합의 현재 변화 없음"))
 	for e in p.entries:
 		var text: String=e.text
@@ -86,9 +90,12 @@ static func detail(v: Control,id: String,selling: bool,back: Callable = Callable
 	var item: Dictionary=ShopCatalog.item(id); var body: VBoxContainer=v._popup(item.name,back)
 	body.add_child(v._texture(ShopArt.icon(item.icon),110))
 	body.add_child(v._wrap("%s · %s / %s" % [ShopCatalog.RARITIES[int(item.rarity)],ShopCatalog.FAMILIES[item.family],ShopCatalog.SUBTYPES[item.subtype]],28,v.GOLD))
-	body.add_child(v._wrap(item.description,28))
+	body.add_child(v._wrap(ShopItemRules.description(v.game.run(),id),28))
 	body.add_child(v._wrap("판매 시 1개 소모 · 마지막 중첩도 소멸" if item.consumable else "판매해도 상품·중첩이 남아요.",26,v.GREEN))
-	if not selling: impact_details(v,body,id); return
+	if not selling:
+		impact_details(v,body,id)
+		ShopSynergyView.related(v,body,id,back if back.is_valid() else func(): v._item_detail(id,selling))
+		return
 	var q: Dictionary=ShopPrices.sale(v.game.run(),id,v.game.customer())
 	for reason in q.reasons:
 		if not str(reason).begins_with("적중 추가금"): body.add_child(v._wrap(reason,26,v.MUTED))
@@ -96,3 +103,9 @@ static func detail(v: Control,id: String,selling: bool,back: Callable = Callable
 	if q.future: body.add_child(v._wrap("다음 판매 기본가에 +%dG 예약" % q.future))
 	if q.future_cash: body.add_child(v._wrap("다음 실제 판매에 고정 +%dG 예약 · 배율로 증폭하지 않아요." % q.future_cash))
 	for risk in ShopPreview.sale_risks(v.game.run(),id,v.game.customer()): body.add_child(v._wrap(risk.text+" (보유 효과 비교)",26,v.RED))
+
+	for growth in ShopPreview.sale_growth(v.game.run(),id,v.game.customer()): body.add_child(v._wrap("판매 후 · "+growth.text,26,v.GREEN))
+	if int(v.game.run().day)==5 and int(v.game.run().customer_index)==9: body.add_child(v._wrap("마지막 판매 · 이후 판매 없음",26,v.MUTED))
+	# All item effects, including the second effect and the new cross-family event.
+	for line in ShopSynergies.lines(v.game.run(),id): body.add_child(v._wrap(line,26,v.GREEN))
+	ShopSynergyView.related(v,body,id,back if back.is_valid() else func(): v._item_detail(id,selling))
