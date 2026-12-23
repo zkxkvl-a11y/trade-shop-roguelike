@@ -51,8 +51,8 @@ func run_checks() -> void:
 		scene.game.data=base.duplicate(true);scene.selected="fire_arrow";scene._render();await settle()
 		var frozen: String=JSON.stringify(scene.game.data)
 		expect(texts(scene.content).contains("이번 거래 수령 1,120G"),"exact selected arrow quote")
-		expect(texts(scene.content).contains("훈련활"),"ownership loss named without invented net future receipt")
 		var summary: Button=scene.content.find_child("SelectionSummary",true,false)
+		expect(texts(summary).contains("훈련활") and texts(summary).contains("160→0G"),"selection summary prioritizes actual build loss over repeated consumption notice")
 		for label in summary.find_children("*","Label",true,false):
 			visible(label,size);expect(summary.get_global_rect().encloses(label.get_global_rect()),"summary wraps inside its panel")
 		expect(JSON.stringify(scene.game.data)==frozen,"selection did not mutate state")

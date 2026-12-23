@@ -38,7 +38,9 @@ static func selection(v: Control) -> void:
 			lines.append("이번 거래 수령 %sG" % v._money(quote.total))
 			lines.append("1개 소모 · 상세" if item.consumable else "반복 판매 · 상세")
 			var risks: Array=ShopBuildImpact.sale_risks(run,id)
-			if not risks.is_empty(): lines.append_array(ShopPreview.summary(risks))
+			# Consumption already has its own line; use the remaining slot for build loss.
+			var effects: Array=risks.filter(func(row: Dictionary): return row.kind!="loss" or row.id!=id)
+			if not risks.is_empty(): lines.append_array(ShopPreview.summary(effects if not effects.is_empty() else risks,1))
 			elif quote.future or quote.future_cash: lines.append("다음 판매 예약 · 기본 +%dG / 고정 +%dG" % [quote.future,quote.future_cash])
 			elif quote.support_cash or quote.reserved_cash: lines.append("지원 +%dG · 포장 예약 +%dG 포함" % [quote.support_cash,quote.reserved_cash])
 			else:

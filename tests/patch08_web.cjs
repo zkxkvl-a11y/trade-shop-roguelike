@@ -36,7 +36,8 @@ module.exports=async(browser,url,stage,setPage)=>{
  await page.screenshot({path:'build/screenshots/30-variant-request.png'});
  const before=await saved();await click(b=>b.name==='Offer_fire_arrow');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#canvas').dataset.hanmokUi).labels.some(x=>x.text==='이번 거래 수령 1,120G'));
- live=await ui();assert(live.labels.some(x=>x.text==='이번 거래 수령 1,120G'));assert.deepEqual(await saved(),before);
+ live=await ui();assert(live.labels.some(x=>x.text==='이번 거래 수령 1,120G'));
+ assert(live.labels.some(x=>x.text.includes('훈련활')&&x.text.includes('160→0G')),'selected sale exposes lost bow addend');assert.deepEqual(await saved(),before);
  await page.screenshot({path:'build/screenshots/31-variant-selected.png'});
  await click(b=>b.text==='판매 확정',true);
  const receipt=await saved();assert.equal(receipt.run.cash-before.run.cash,1120);assert.equal(receipt.run.inventory.fire_arrow,undefined);
