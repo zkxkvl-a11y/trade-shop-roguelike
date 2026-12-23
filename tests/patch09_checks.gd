@@ -40,6 +40,10 @@ func _initialize() -> void:
 	expect(ShopBuildGoals.availability(r,"thunder_bow").contains("등급 제한"),"rare item unavailable in day-one pool")
 	r.inventory.fire_arrow=3
 	expect(ShopBuildGoals.availability(r,"fire_arrow").contains("상한"),"copy cap unavailable")
+	game=fixture();r=game.run();r.supports=["variety_sign"];r.goal_item="rainbow_crystal"
+	r.inventory={"rainbow_crystal":1,"pebble_charm":1,"amber":1,"ember_wand":1,"branch_wand":1,"health_potion":1,"linen_bandage":1,"apprentice_sword":1,"training_bow":1}
+	expect(ShopBuildGoals.candidate(r,"fire_arrow").contains("0→120G"),"goal includes actual owned-support threshold")
+	expect("\n".join(ShopBuildGoals.inspect(r,"rainbow_crystal").lines).contains("종류 9/10"),"support missing condition explained")
 	game=fixture();r=game.run();r.phase="BUY"
 	var management: Array=ShopManagement.preview(r,game.customer(),"fire_arrow").entries
 	expect(management.any(func(e: Dictionary):return e.kind=="addend" and e.id=="training_bow" and e.delta==-160),"clear uses actual bow loss")

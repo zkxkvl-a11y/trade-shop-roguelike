@@ -26,6 +26,16 @@ static func inspect(run: Dictionary, id: String) -> Dictionary:
 		lines.append("%d중첩 · %s +%d" % [int(run.stacks.get(id,0)),ShopItemRules.event_name(effect.growth.event),ShopEffects.growth_rate(run,id)])
 	if effect.has("discount"): lines.append("보유 %d개 · 정액 할인 %dG/개" % [int(run.inventory.get(id,0)),effect.discount.value])
 	if effect.has("day_cash"): lines.append("보유 유지 시 마감 +%dG" % (int(run.inventory.get(id,0))*int(effect.day_cash)))
+	var family: String=ShopCatalog.item(id).family
+	if ShopSupportRules.enabled(run,"variety_sign"):
+		var cfg: Dictionary=ShopSupportRules.config("variety_sign")
+		lines.append("종합상점 간판 · 계열 %d/%d · 종류 %d/%d" % [ShopSupportRules.families(run),cfg.families,ShopSupportRules.distinct(run),cfg.types])
+	if family=="gem" and ShopSupportRules.enabled(run,"gem_display"):
+		var cfg: Dictionary=ShopSupportRules.config("gem_display")
+		lines.append("보석 세공대 · %d종 · %d/%d종에서 강화" % [ShopSupportRules.distinct(run,"gem"),cfg.low_types,cfg.high_types])
+	if family=="melee" and ShopSupportRules.enabled(run,"stock_bundle"):
+		lines.append("묶음 진열대 · 같은 상품 %d개 · 2/3개에서 강화" % int(run.inventory.get(id,0)))
+	if ShopSupportRules.copy_growth(run,id)>0: lines.append("필사 장부 · 요청 일치 뒤 +%d중첩" % ShopSupportRules.copy_growth(run,id))
 	if lines.is_empty(): lines.append(ShopItemRules.description(run,id).split("\n")[0])
 	var state: String="먼저 확보" if not owned else "조건 모으기" if pending else "조합 가동 · 계속 강화"
 	var text: String=ShopCatalog.item(id).name+" · "+(lines[0] if owned else "먼저 상품 확보")
@@ -48,6 +58,9 @@ static func progress(before: Dictionary, after: Dictionary, target: String) -> S
 		if next>old: return "다음 묶음까지 %d개" % (int(e.add.group)-next%int(e.add.group))
 	var old_rate: int=ShopEffects.growth_rate(before,target);var next_rate: int=ShopEffects.growth_rate(after,target)
 	if next_rate>old_rate: return "%s · 성장 %d→%d" % [ShopCatalog.item(target).name,old_rate,next_rate]
+	var old_extra: int=ShopSupportRules.sale_extras(before,target).amount
+	var next_extra: int=ShopSupportRules.sale_extras(after,target).amount
+	if next_extra>old_extra: return "%s · 지원 고정 추가금 %d→%dG" % [ShopCatalog.item(target).name,old_extra,next_extra]
 	if e.has("discount") and int(after.inventory.get(target,0))>int(before.inventory.get(target,0)): return "목표 상품 수량 증가 · 정액 할인 강화"
 	if e.has("day_cash") and int(after.inventory.get(target,0))>int(before.inventory.get(target,0)): return "목표 상품 수량 증가 · 마감 수입 강화"
 	if target=="twin_crossbow" and not ShopItemRules.amplifier(before) and ShopItemRules.amplifier(after): return "화살 가산 +20% 연결 가동"
