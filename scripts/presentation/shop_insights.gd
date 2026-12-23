@@ -26,13 +26,13 @@ static func conditions(run: Dictionary) -> Array:
 		if not c.is_empty(): rows.append({"id":id,"active":c.active,"text":"%s · %s" % [ShopCatalog.item(id).name,short_effect(run,id)]})
 	return rows
 
-static func inventory_ids(run: Dictionary, customer: Dictionary, family: String, order: int) -> Array:
+static func inventory_ids(run: Dictionary, _customer: Dictionary, family: String, order: int) -> Array:
 	var ids: Array=[]
 	for id in run.inventory:
 		if family.is_empty() or ShopCatalog.item(id).family==family: ids.append(id)
 	ids.sort_custom(func(a: String,b: String):
 		if order==1:
-			var pa: int=ShopPrices.sale(run,a,customer).total; var pb: int=ShopPrices.sale(run,b,customer).total
+			var pa: int=int(ShopCatalog.item(a).rarity); var pb: int=int(ShopCatalog.item(b).rarity)
 			if pa!=pb: return pa>pb
 		elif order==2 and run.inventory[a]!=run.inventory[b]: return run.inventory[a]>run.inventory[b]
 		elif order==0 and ShopCatalog.item(a).family!=ShopCatalog.item(b).family: return ShopCatalog.item(a).family<ShopCatalog.item(b).family

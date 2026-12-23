@@ -21,6 +21,7 @@ func _init(source: Dictionary) -> void:
 	value.tier=value.action
 	if value.action=="sale":
 		var quote: Dictionary=details.quote
+		value.customer_reaction=ShopCustomerDialogue.reaction(ShopCatalog.customers[before.schedule[int(before.customer_index)]],quote)
 		value.tier="big" if int(quote.total)>=2000 and int(before.day_ledger.best.get("amount",0))<2000 else "perfect" if quote.perfect else "sale"
 		value.new_record=int(quote.total)>int(before.day_ledger.best.get("amount",0))
 	if value.action=="buy" and (not value.combos.filter(func(row: Dictionary): return row.delta>0).is_empty() or int(ShopCatalog.item(details.item).rarity)>=2): value.tier="combo"
@@ -111,7 +112,6 @@ func heading() -> String:
 	match value.action:
 		"sale":
 			if value.tier=="big": return "한몫 거래!"
-			if d.quote.perfect: return "취향 적중!"
 			return "거래 성사"
 		"buy": return "새 조합 완성!" if value.combos.any(func(row: Dictionary): return row.delta>0) else "귀한 상품 입고!" if int(ShopCatalog.item(d.item).rarity)>=2 else "상품 입고"
 		"skip": return "다음 손님을 맞아요"
@@ -129,7 +129,7 @@ func detail_lines(visit: bool = false) -> Array:
 		for row in value.visit_growth: result.append("손님 방문 · "+row.text)
 		return result.slice(0,2)
 	for row in value.combos: result.append(str(row.text))
-	for row in value.trade_growth: result.append(("취향 적중 · " if value.action=="sale" else "성장 · ")+row.text)
+	for row in value.trade_growth: result.append("성장 · "+row.text)
 	if value.action=="sale":
 		var quote: Dictionary=value.details.quote
 		if int(quote.get("reserved_cash",0))>0: result.append("예약 +%dG 수령액에 포함" % quote.reserved_cash)

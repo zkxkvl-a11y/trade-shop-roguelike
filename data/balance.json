@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.0",
   "schema": 5,
   "days": 5,
   "customers_per_day": 10,
