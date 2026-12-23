@@ -69,7 +69,7 @@ func _ready() -> void:
 	atmosphere=ShopAtmosphere.new();add_child(atmosphere);move_child(atmosphere,3)
 	last_view_size = get_viewport_rect().size
 	get_viewport().size_changed.connect(_resize)
-	diagnostic=OS.has_feature("web") and JavaScriptBridge.eval("window.location.search.includes('ui_probe=1')")==true
+	diagnostic=OS.has_feature("web") and bool(JavaScriptBridge.eval("window.location.search.includes('ui_probe=1')"))
 	_render()
 	if not game.saver.recovery_notice.is_empty(): _message("저장 복구",game.saver.recovery_notice)
 	elif not game.saver.last_error.is_empty(): _message("기기 저장 안내",game.saver.last_error)
