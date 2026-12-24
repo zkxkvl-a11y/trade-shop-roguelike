@@ -85,6 +85,7 @@ static func execute(v: Control,id: String,seq: int,from_menu: bool) -> void:
 	if v.input_locked: return
 	v.input_locked=true;v.capturing_action=true
 	var ok: bool=v.game.new_game(id,seq)
+	v.game._restart_trace("view result="+str(ok))
 	v.capturing_action=false;v.input_locked=false
 	if ok:
 		v._reset_run_view();v.on_home=false;v._apply_changed();v.transitions.publish_ready(true)
