@@ -61,6 +61,11 @@ func run_checks() -> void:
 		expect(inside(scene.content.find_child("ConfirmSupport",true,false),size),"support confirmation reachable")
 		scene.on_home=true;scene.game.data=ShopSaveService.blank();scene._render();await settle()
 		expect(scene.content.find_child("ContinueGame",true,false)==null and inside(scene.content.find_child("NewGame",true,false),size),"empty home only start")
-	scene.queue_free();await process_frame
+	scene.feedback.clear();scene.queue_free();scene=null;await process_frame
+	# Native dummy audio releases the new-game cue on its next mixer cycle.
+	await create_timer(maxf(0.25,AudioServer.get_time_to_next_mix()*2+0.05)).timeout
 	if failures==0:print("PATCH10_UI_PASS: %d entry, layout, navigation and restart assertions" % checks)
+	call_deferred("finish_checks")
+
+func finish_checks() -> void:
 	quit(1 if failures else 0)
