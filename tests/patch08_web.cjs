@@ -73,6 +73,8 @@ module.exports=async(browser,url,stage,setPage)=>{
   const summary=live.buttons.find(b=>b.name==='SelectionSummary');assert(summary.y-summary.h/2>=0&&summary.y+summary.h/2<=live.canvas[1]);
   assert(live.labels.some(x=>x.text.includes('보유 가산 0→160G')));
   assert(live.labels.some(x=>x.name==='ShelfGoalText'&&x.text.includes('훈련활')));
+  const list=live.scrolls.find(s=>s.name==='MainScroll');
+  assert(live.buttons.filter(b=>b.name.startsWith('Offer_')&&b.y-b.h/2>=list.y-1&&b.y+b.h/2<=list.y+list.h+1).length>=2,'two full BUY cards on '+w);
   assert(!live.labels.some(x=>x.text.includes('직전 거래 손님')||x.text.includes('환산')));
   await page.screenshot({path:`build/screenshots/33-ownership-${w}x${h}.png`});
  }

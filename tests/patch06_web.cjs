@@ -37,7 +37,7 @@ module.exports=async(browser,url,stage,current)=>{
  await p.goto(url);await ready();
  for(const [w,h] of [[320,568],[360,800],[412,915],[768,900]]){
   stage('p6 touch '+w+'x'+h);await p.setViewportSize({width:w,height:h});await load('build/synergy-save.json');
-  await tap(b=>b.text.startsWith('보유·관리'));
+  await tap(b=>b.name==='InventoryAnchor');
   let g=await ui(),sc=g.scrolls.find(x=>x.name==='InventoryScroll');assert(sc,'Inventory opened by touch');
   const before=await saved(),value=sc.value,selected=g.selected;
   await swipe(sc,-Math.min(150,h*.22));g=await ui();sc=g.scrolls.find(x=>x.name==='InventoryScroll');
@@ -63,7 +63,7 @@ module.exports=async(browser,url,stage,current)=>{
  await p.waitForFunction(seq=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.action_seq===seq+1,base.run.action_seq);await ready();
  const after=await saved();assert.equal(after.run.stacks.pearl_staff,7,'one gem trade one new stack');assert.equal(after.run.action_seq,base.run.action_seq+1,'one touch one transaction');
  await p.reload();await ready();assert.deepEqual(await saved(),after,'growth restored once');
- await tap(b=>b.text.startsWith('이어 하기'));await tap(b=>b.text.startsWith('보유·관리'));await tap(b=>b.name==='ManagementTab_synergy');
+ await tap(b=>b.text.startsWith('이어 하기'));await tap(b=>b.name==='InventoryAnchor');await tap(b=>b.name==='ManagementTab_synergy');
  await tap(b=>b.name==='Build_pearl_staff');await tap(b=>b.name==='PinGoal');
  const pinned=await saved();assert.equal(pinned.run.goal_item,'pearl_staff');assert.equal(pinned.run.action_seq,after.run.action_seq);assert.equal(pinned.run.rng_state,after.run.rng_state);
  await p.screenshot({path:'build/screenshots/27-synergy-detail.png'});

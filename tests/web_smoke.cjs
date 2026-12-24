@@ -38,7 +38,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
    let b=g.buttons.find(x=>x.name===target.name && !x.name.startsWith('@')) || g.buttons.find(x=>x.text===target.text && target.text);
    if(!b && target.name.startsWith('Offer_'))b=g.buttons.filter(x=>x.name.startsWith('Offer_'))[f.buttons.filter(x=>x.name.startsWith('Offer_')).indexOf(target)];
    if(!b && target.name.startsWith('Support_'))b=g.buttons.filter(x=>x.name.startsWith('Support_'))[f.buttons.filter(x=>x.name.startsWith('Support_')).indexOf(target)];
-   if(!b && target.text==='가게 열기')b=g.buttons.find(x=>x.text.startsWith('이어 하기'));
+   if(phase==='HOME')b=g.buttons.find(x=>x.name==='ContinueGame')||g.buttons.find(x=>x.name==='NewGame');
    return b;
   };
   let actual=pick(live);assert(actual,'Live UI target '+phase+' '+target.name+' '+target.text);
@@ -64,7 +64,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  if(process.env.EXPECTED_COMMIT) assert.equal(deployedVersion.commit,process.env.EXPECTED_COMMIT,'public commit must match verified main');
  await page.goto(pageUrl.href);await ready();
  await page.screenshot({path:'build/screenshots/01-home-360x800.png'});
- await click('HOME',b=>b.text==='가게 열기');
+ await click('HOME',b=>b.name==='NewGame');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')||'null')?.run.phase==='INITIAL_SUPPORT');
  await page.screenshot({path:'build/screenshots/02-support-360x800.png'});
  const beforeSupport=await saved();
@@ -107,12 +107,12 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await page.setViewportSize({width:360,height:800});
  await page.screenshot({path:'build/screenshots/04-selection-preserved.png'});
  assert.deepEqual(await saved(),afterSale,'inspection and resize do not change game state');
- await click('BUY',b=>b.text.startsWith('보유·관리'));
+ await click('BUY',b=>b.name==='InventoryAnchor');
  await page.screenshot({path:'build/screenshots/04-inventory.png'});
  await click('INVENTORY',b=>b.text==='닫기');
  await page.reload();await ready();
  assert.deepEqual(await saved(),afterSale,'reload must preserve candidates, RNG, cash and stacks');
- await click('HOME',b=>b.text==='가게 열기'); // The Continue button occupies the same row.
+ await click('HOME',b=>b.name==='NewGame'); // The Continue button occupies the same row.
  assert.equal((await rendered()).labels.find(x=>x.name==='CustomerSpeech').text,reactionText,'committed reaction survives reload');
  await page.screenshot({path:'build/screenshots/05-restored-buy.png'});
  // One purchase, or an explicit skip if no offered item is affordable.
@@ -128,7 +128,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')).run.customer_index===1);
  const afterBuy=await saved();assert.equal(afterBuy.run.phase,'SELL');
  await page.reload();await ready();assert.deepEqual(await saved(),afterBuy,'purchase transition restore');
- await click('HOME',b=>b.text==='가게 열기');
+ await click('HOME',b=>b.name==='NewGame');
  // Display the same saved state at supported widths; no further decisions.
  for(const [width,height] of [[320,568],[412,915],[768,900]]){
   await page.setViewportSize({width,height});
@@ -172,8 +172,8 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const v3=await mgSaved();assert.equal(v3.schema_version,7);
  for(const key of ['cash','phase','day','customer_index','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq','supports','schedule','ledger'])assert.deepEqual(v3.run[key],oldV2.run[key],'v2 preserved '+key);
  assert.deepEqual(await mg.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1_backup'))),oldV2,'original v2 backup');
- await click('HOME',b=>b.text==='가게 열기','360x800',mg);
- await click('MG_BUY',b=>b.text.startsWith('보유·관리'),'360x800',mg);
+ await click('HOME',b=>b.name==='NewGame','360x800',mg);
+ await click('MG_BUY',b=>b.name==='InventoryAnchor','360x800',mg);
  await click('MG_INVENTORY',b=>b.name==='ManagementTab_order','360x800',mg);
  await mg.screenshot({path:'build/screenshots/09-order-list.png'});
  await click('MG_ORDER',b=>b.name==='OrderFamily_melee','360x800',mg);
@@ -190,9 +190,9 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  await mg.setViewportSize({width:360,height:800});
  await mg.waitForTimeout(250);
  await mg.screenshot({path:'build/screenshots/10-ordered-restored.png'});
- await click('HOME',b=>b.text==='가게 열기','360x800',mg);
+ await click('HOME',b=>b.name==='NewGame','360x800',mg);
  await click('MG_BUY',b=>b.name.startsWith('Offer_'),'360x800',mg);
- await click('MG_BUY',b=>b.text.startsWith('보유·관리'),'360x800',mg);
+ await click('MG_BUY',b=>b.name==='InventoryAnchor','360x800',mg);
  await click('MG_INVENTORY',b=>b.name==='ManagementTab_clear','360x800',mg);
  await mg.screenshot({path:'build/screenshots/11-clear-list.png'});
  await click('MG_CLEAR',b=>b.name==='ClearItem_wood_shield','360x800',mg);
@@ -212,7 +212,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const inject=async file=>{const data=JSON.parse(fs.readFileSync(file,'utf8'));await p4.evaluate(d=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(d));localStorage.removeItem('hanmok_shop_v1_backup')},data);await p4.reload();await p4Ready(file);return data};
  await p4.goto(pageUrl.href);await p4Ready();
  const daily=await inject('build/support-save.json');
- await click('HOME',b=>b.text==='가게 열기','360x800',p4);
+ await click('HOME',b=>b.name==='NewGame','360x800',p4);
  await p4.screenshot({path:'build/screenshots/14-daily-supports.png'});
  await click('P4_DAY_START',b=>b.name==='Support_life_chain','360x800',p4);
  assert.deepEqual(await p4Saved(),daily,'daily inspection is read only');
@@ -227,7 +227,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  stage('p4 chain load');
  const chain=await inject('build/support-chain-save.json');
  assert.deepEqual(await p4Saved(),chain,'pending reservation load cannot reroll or pay');
- await click('HOME',b=>b.text==='가게 열기','360x800',p4);
+ await click('HOME',b=>b.name==='NewGame','360x800',p4);
  await click('P4_CHAIN',b=>b.name==='Offer_fire_arrow','360x800',p4);
  await p4.screenshot({path:'build/screenshots/16-chain-selected.png'});
  await click('P4_CHAIN',b=>b.name==='SelectionSummary','360x800',p4);
@@ -239,7 +239,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const chainSold=await p4Saved();assert.equal(chainSold.run.cash-chain.run.cash,1378);assert.equal(chainSold.run.ledger.receipts.fire_arrow,1378);assert.equal(chainSold.run.inventory.fire_arrow,undefined);assert.equal(chainSold.run.support_runtime.previous_family,'ranged');assert.equal(chainSold.run.support_runtime.reserved_cash,0);assert.equal(chainSold.run.next_bonus,0);assert.equal(chainSold.run.action_seq,chain.run.action_seq+1);
  await p4.reload();await p4Ready();assert.deepEqual(await p4Saved(),chainSold,'consumed reservation cannot pay again on reload');
  // Static views from explicit fixtures; these are not additional gameplay decisions.
- await inject('build/support-save.json');await click('HOME',b=>b.text==='가게 열기','320x568',p4);
+ await inject('build/support-save.json');await click('HOME',b=>b.name==='NewGame','320x568',p4);
  await p4.screenshot({path:'build/screenshots/18-daily-folded.png'});
  await p4.mouse.move(200,250);await p4.mouse.wheel(0,550);await p4.waitForTimeout(250);
  await p4.screenshot({path:'build/screenshots/19-support-scroll-folded.png'});
@@ -257,7 +257,7 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
   stage('p5 '+kind);currentPage=p5;
   const data=JSON.parse(fs.readFileSync('build/presentation-'+kind+'.json','utf8'));
   await p5.evaluate(d=>{localStorage.setItem('hanmok_shop_v1',JSON.stringify(d));localStorage.removeItem('hanmok_shop_v1_backup')},data);
-  await p5.reload();await p5Ready();await click('HOME',b=>b.text==='가게 열기','360x800',p5);return data;
+  await p5.reload();await p5Ready();await click('HOME',b=>b.name==='NewGame','360x800',p5);return data;
  };
  const p5Commit=async kind=>{
   const phase='P5_'+kind;
@@ -292,7 +292,8 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  assert.deepEqual(p5Errors,[],'presentation Web runtime errors');await p5.close();
  await require('./patch06_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
  await require('./patch08_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
- fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',buildGoals:true,effectEvidence:true,legacyV6Restored:true,visitNeeds:true,ownershipImpact:true,legacyV5Restored:true,customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
+ await require('./patch10_web.cjs')(browser,pageUrl.href,stage,p=>currentPage=p);
+ fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',newGame:true,restartSaveFailure:true,homeViewportEntries:true,buildGoals:true,effectEvidence:true,legacyV6Restored:true,visitNeeds:true,ownershipImpact:true,legacyV5Restored:true,customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
  console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore, native Web touch/goal/synergy');
  clearTimeout(deadline);await browser.close();server?.kill();
 })().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});

@@ -52,7 +52,7 @@ func check_layout() -> void:
   var run: Dictionary=scene.game.run();scene.on_home=false;run.phase="SELL";scene.selected=run.sale_offers[0];scene._render();await capture(scene,size,logical,"SELL_SELECTED")
   run.phase="BUY";scene.selected="guild_sword";scene._render();await capture(scene,size,logical,"BUY_SELECTED")
   scene._item_detail("guild_sword",false);await capture(scene,size,logical,"ITEM_DETAIL");scene._close_modal()
-  scene._inventory();await capture(scene,size,logical,"INVENTORY");scene._close_modal()
+  ShopInventoryView.open(scene);await capture(scene,size,logical,"INVENTORY");scene._close_modal()
   run.cash=0;scene._render();await capture(scene,size,logical,"NO_CASH")
   run.cash=999999;run.inventory={"growth_staff":1,"apprentice_sword":3,"wood_shield":3,"ember_wand":3,"health_potion":3,"pebble_charm":3,"training_bow":2};run.stacks={"growth_staff":77}
   scene._render();await capture(scene,size,logical,"FULL")
@@ -65,7 +65,7 @@ func check_layout() -> void:
   # Static PATCH 03 fixtures: no automated run or transactions.
   scene._close_modal();scene.game.data=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/management-save.json"));run=scene.game.run();scene.on_home=false;scene.selected="";scene._render()
   await capture(scene,size,logical,"MG_BUY")
-  scene._inventory();await capture(scene,size,logical,"MG_INVENTORY")
+  ShopInventoryView.open(scene);await capture(scene,size,logical,"MG_INVENTORY")
   ShopManagementView.open(scene,"order");await capture(scene,size,logical,"MG_ORDER")
   ShopManagementView.order_confirm(scene,"melee",run.action_seq);await capture(scene,size,logical,"MG_ORDER_CONFIRM")
   ShopManagementView.open(scene,"clear");await capture(scene,size,logical,"MG_CLEAR")
@@ -108,7 +108,7 @@ func check_layout() -> void:
   run.phase="BUY";run.supports=["stock_bundle","gem_display","variety_sign","cash_safe"];run.cash=1050;run.inventory={"apprentice_sword":2,"wood_shield":1,"ember_wand":1,"training_bow":1,"health_potion":1,"pebble_charm":1,"tri_crystal":1,"amber":1,"honey_bottle":1,"branch_wand":1};scene.selected="";scene._render();await capture(scene,size,logical,"P4_BUY")
   ShopManagementView.clear_confirm(scene,"pebble_charm",run.action_seq);await capture(scene,size,logical,"P4_CLEAR_MULTI");scene._close_modal()
   ShopManagementView.order_confirm(scene,"melee",run.action_seq);await capture(scene,size,logical,"P4_SAFE_ORDER");scene._close_modal()
-  scene._inventory();await capture(scene,size,logical,"P4_FOUR_SUPPORTS");scene._close_modal()
+  ShopInventoryView.open(scene);await capture(scene,size,logical,"P4_FOUR_SUPPORTS");scene._close_modal()
   var body: VBoxContainer=scene._popup("선택한 지원");ShopSupportView.record(scene,body,{"initial_support":"start_magic","supports":run.supports});await capture(scene,size,logical,"P4_SUPPORT_RECORD");scene._close_modal()
   body=scene._popup("이전 지원 기록");ShopSupportView.record(scene,body,null);await capture(scene,size,logical,"P4_UNKNOWN_RECORD");scene._close_modal()
  DirAccess.make_dir_recursive_absolute("res://build")

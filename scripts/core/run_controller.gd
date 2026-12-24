@@ -10,6 +10,7 @@ var last_feedback: Dictionary = {}
 var last_presentation: Dictionary = {}
 var last_closing_rows: Array=[]
 var persist_enabled: bool = true
+var new_game_error: String = ""
 
 func _init(use_persistence: bool = true) -> void:
 	ShopCatalog.initialize()
@@ -46,6 +47,33 @@ func start(seed_value: int = -1) -> void:
 	for support in ShopCatalog.supports.initial: ids.append(support.id)
 	data.run.support_offers = ShopOffers.sample_unique(ids, 3, rng)
 	_commit()
+
+# Prepare the complete replacement off to the side. A failed save never replaces
+# the live run, consumes its RNG, or adds an abandoned record to its profile.
+func new_game(expected_id: String, expected_seq: int, seed_value: int = -1) -> bool:
+	new_game_error=""
+	if str(data.run.get("id",""))!=expected_id or int(data.run.get("action_seq",-1))!=expected_seq:
+		new_game_error="진행 상태가 바뀌었어요. 현재 화면에서 다시 시작해 주세요."
+		return false
+	var candidate: ShopRunController=ShopRunController.new(false)
+	candidate.data=data.duplicate(true)
+	if not candidate.run().is_empty() and candidate.run().phase!="RESULT":
+		if not candidate.abandon(expected_seq): return false
+	candidate.start(seed_value)
+	if candidate.run().id==expected_id: candidate.run().id+="-new"
+	candidate.data.game_version=ShopCatalog.balance.version
+	var error: String=ShopSaveService.validate(candidate.data)
+	if not error.is_empty():
+		new_game_error="새 게임을 준비하지 못했어요: "+error
+		return false
+	if persist_enabled and not saver.save_data(candidate.data):
+		new_game_error=saver.last_error
+		return false
+	data=candidate.data
+	rng.state=int(data.run.rng_state)
+	last_feedback={};last_presentation={};last_closing_rows=[]
+	changed.emit()
+	return true
 
 func _allowed(seq: int, phases: Array) -> bool:
 	return not data.run.is_empty() and int(data.run.action_seq) == seq and data.run.phase in phases
