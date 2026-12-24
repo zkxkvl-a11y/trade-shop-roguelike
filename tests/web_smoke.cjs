@@ -16,8 +16,8 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
  const errors=[];
- page.on('pageerror',e=>errors.push(String(e)));
- page.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text()))errors.push(m.text())});
+ page.on('pageerror',e=>{errors.push(String(e));console.error('WEB_RUNTIME_ERROR:',String(e))});
+ page.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text())){errors.push(m.text());console.error('WEB_RUNTIME_ERROR:',m.text())}});
  fs.mkdirSync('build/screenshots',{recursive:true});
  const ready=async()=>{stage('main ready');currentPage=page;await page.bringToFront();await page.locator('#status').waitFor({state:'detached',timeout:60000});await page.screenshot({path:'build/screenshots/current.png'})};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hanmok_shop_v1')));
