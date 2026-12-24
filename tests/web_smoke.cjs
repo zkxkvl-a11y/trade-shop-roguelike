@@ -10,11 +10,13 @@ const baseUrl=process.env.SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
 const server=process.env.SMOKE_BASE_URL ? null : spawn('python3',['-m','http.server','8765','--directory','build/web'],{stdio:'ignore'});
 const pageUrl=new URL(baseUrl);pageUrl.searchParams.set('ui_probe','1');
 let currentStage='launch',currentPage=null;
+const runtimeLog=[];
 const stage=name=>{currentStage=name;console.log('WEB_SMOKE_STAGE:',name)};
 const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},480000);
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
+ page.on('console',m=>runtimeLog.push(m.type()+': '+m.text()));
  const errors=[];
  page.on('pageerror',e=>{errors.push(String(e));console.error('WEB_RUNTIME_ERROR:',String(e))});
  page.on('console',m=>{if(m.type()==='error' || /SCRIPT ERROR|Parse Error/.test(m.text())){errors.push(m.text());console.error('WEB_RUNTIME_ERROR:',m.text())}});
@@ -296,4 +298,4 @@ const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentSt
  fs.writeFileSync('build/web-smoke.json',JSON.stringify({status:'pass',newGame:true,restartSaveFailure:true,homeViewportEntries:true,buildGoals:true,effectEvidence:true,legacyV6Restored:true,visitNeeds:true,ownershipImpact:true,legacyV5Restored:true,customerDialogue:true,selectedQuote:true,reactionRestored:true,touchScroll:true,synergyRules:2,legacyItemRules:1,presentation:true,skipPreserved:true,midAnimationRestored:true,supportChosen:true,v3Restored:true,supportReservationRestored:true,supportSaleReceipt:1378,url:baseUrl,commit:deployedVersion.commit,legacyRestored:true,v2Restored:true,managementActions:2,managementRestored:true,inspectionPreserved:true,transactions:2,cashAfterSale:afterSale.run.cash,customerIndex:afterBuy.run.customer_index,restored:true,errors},null,2));
  console.log('WEB_SMOKE_PASS:',baseUrl,deployedVersion.commit,'first sale/purchase, reloads, detail/fold/inventory, v1/v2/v3 migration, order/clear restore, daily support, reserved sale, four viewports, presentation/skip/mid-animation restore, native Web touch/goal/synergy');
  clearTimeout(deadline);await browser.close();server?.kill();
-})().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);try{await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});
+})().catch(async e=>{clearTimeout(deadline);console.error('WEB_SMOKE_FAILED:',currentStage,e);console.error('WEB_RUNTIME_LOG:',runtimeLog.slice(-60));try{console.error('WEB_FAILURE_UI:',await currentPage?.evaluate(()=>document.querySelector('#canvas')?.dataset.hanmokUi));await currentPage?.screenshot({path:'build/screenshots/failure.png',timeout:5000})}catch{}server?.kill();process.exit(1)});

@@ -13,6 +13,7 @@ func inside(node: Control,size: Vector2i) -> bool:
 func run_checks() -> void:
 	scene=load("res://scenes/shop/shop.tscn").instantiate();root.add_child(scene);await settle()
 	scene.game=ShopRunController.new(false)
+	scene.game.changed.connect(scene._changed)
 	var buy: Dictionary=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/evidence-buy-save.json"))
 	var sell: Dictionary=ShopSaveService.decode(FileAccess.get_file_as_string("res://build/evidence-sell-save.json"))
 	for size in [Vector2i(540,960),Vector2i(540,1200),Vector2i(540,1199),Vector2i(819,960)]:
