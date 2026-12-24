@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":7,"game_version":"0.9.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":7,"game_version":"0.10.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -46,10 +46,15 @@ func save_data(data: Dictionary) -> bool:
 	if OS.has_feature("web"):
 		var js: String = "(()=>{try{"
 		if previous_valid: js += "localStorage.setItem(%s,%s);" % [JSON.stringify(BACKUP),JSON.stringify(previous)]
-		js += "localStorage.setItem(%s,%s);return true}catch(e){return false}})()" % [JSON.stringify(PRIMARY), JSON.stringify(raw)]
-		if JavaScriptBridge.eval(js) != true:
+		js += "localStorage.setItem(%s,%s);return 'saved'}catch(e){return 'failed'}})()" % [JSON.stringify(PRIMARY), JSON.stringify(raw)]
+		# Use the same string boundary as _read; return the save result explicitly
+		# before entering the native-file branch in release Web exports.
+		var result: String=str(JavaScriptBridge.eval(js))
+		if result != "saved":
 			last_error = "자동 저장에 실패했어요. 설정에서 백업을 내보내 주세요."
 			return false
+		last_error = ""
+		return true
 	else:
 		if previous_valid:
 			var backup_file = FileAccess.open(BACKUP_FILE, FileAccess.WRITE)

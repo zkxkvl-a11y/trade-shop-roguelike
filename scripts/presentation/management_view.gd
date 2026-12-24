@@ -35,6 +35,7 @@ static func open(v: Control, tab: String) -> void:
 				v.management_scroll.order=v.modal_scroll.scroll_vertical
 				order_confirm(v,family,int(run.action_seq))
 			,false,92)
+			if v.selected_order_family==family: b.add_theme_stylebox_override("normal",v._style(Color("3e5140"),v.GOLD,3))
 			b.name="OrderFamily_"+family;b.add_theme_font_size_override("font_size",26);b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;b.disabled=not reason.is_empty();body.add_child(b)
 	else:
 		body.add_child(v._wrap("상품 1개 제거 · 환급 없음\n조건·할인·마지막 공유 중첩을 잃을 수 있어요.",26,v.MUTED))
@@ -43,6 +44,7 @@ static func open(v: Control, tab: String) -> void:
 				v.management_scroll.clear=v.modal_scroll.scroll_vertical
 				clear_confirm(v,id,int(run.action_seq))
 			,false,92)
+			if v.selected_clear==id: b.add_theme_stylebox_override("normal",v._style(Color("3e5140"),v.GOLD,3))
 			b.name="ClearItem_"+id;b.add_theme_font_size_override("font_size",26);b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;b.disabled=not ShopManagement.clear_error(run,id).is_empty();body.add_child(b)
 		body.add_child(v._wrap("마지막 반복 판매 상품은 정리할 수 없어요.",26,v.MUTED))
 	v.modal_scroll.set_deferred("scroll_vertical",int(v.management_scroll.get(tab,0)))

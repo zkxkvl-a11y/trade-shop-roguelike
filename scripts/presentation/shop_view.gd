@@ -33,6 +33,8 @@ var selected_replacement: String = ""
 var on_home: bool = true
 var input_locked: bool = false
 var gesture_block_until: int=0
+var modal_height: float=910
+var view_run_id: String=""
 var modal: PanelContainer
 var notice_text: String = ""
 var last_view_size: Vector2
@@ -52,6 +54,7 @@ func _ready() -> void:
 	theme = Theme.new(); theme.default_font = regular_font; theme.default_font_size = 26
 	game = ShopRunController.new()
 	game.changed.connect(_changed)
+	view_run_id=str(game.run().get("id",""))
 	feedback = ShopFeedback.new(); add_child(feedback); feedback.settings = game.data.settings
 	var background = TextureRect.new(); background.texture = BG
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -83,15 +86,12 @@ func _resize() -> void:
 	_render()
 	if is_instance_valid(modal):
 		var mark: Dictionary=modal_scroll.last_bookmark.duplicate()
-		modal.custom_minimum_size=Vector2(minf(508,get_viewport_rect().size.x-24),minf(910,get_viewport_rect().size.y-24))
+		modal.custom_minimum_size=Vector2(minf(508,get_viewport_rect().size.x-24),minf(modal_height,get_viewport_rect().size.y-24))
 		modal.size=modal.custom_minimum_size
 		modal_scroll.restore(mark)
 
 func _style(color: Color, border: Color = Color.TRANSPARENT, width: int = 0, radius: int = 16) -> StyleBoxFlat:
-	var box = StyleBoxFlat.new(); box.bg_color = color
-	box.border_color = border; box.set_border_width_all(width); box.set_corner_radius_all(radius)
-	box.content_margin_left = 14; box.content_margin_right = 14; box.content_margin_top = 8; box.content_margin_bottom = 8
-	return box
+	return ShopUiStyle.box(color,border,width,radius)
 
 func _label(text: String, size: int = 26, color: Color = CREAM) -> Label:
 	var label = Label.new(); label.text = text
@@ -107,7 +107,7 @@ func _wrap(text: String, size: int = 26, color: Color = CREAM) -> Label:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label
 
-func _button(text: String, callback: Callable, primary: bool = false, height: int = 76) -> Button:
+func _button(text: String, callback: Callable, primary: bool = false, height: int = ShopUiStyle.TOUCH) -> Button:
 	var b = Button.new(); b.text = text; b.custom_minimum_size.y = height
 	b.add_theme_font_size_override("font_size",28)
 	b.add_theme_color_override("font_color",INK if primary else CREAM)
@@ -158,6 +158,7 @@ func _render() -> void:
 
 func _changed() -> void:
 	if capturing_action: return
+	if view_run_id!=str(game.run().get("id","")): _reset_run_view()
 	if is_instance_valid(transitions):
 		if transitions.active: transitions.finish(false)
 		transitions.last_key="" # A restored earlier backup starts a new presentation history.
@@ -195,7 +196,7 @@ func _display_cash(cash: int) -> void:
 	var label=content.find_child("CashLabel",true,false)
 	if label is Label: label.text="%sG · %d/5일" % [_money(cash),game.run().day]
 	var goal=content.find_child("GoalLabel",true,false)
-	if goal is Label: goal.text="목표 25,000G · " + ("달성 중" if cash>=25000 else "%sG 남음" % _money(25000-cash))
+	if goal is Label: goal.text="목표 달성 중" if cash>=25000 else "목표까지 %sG" % _money(25000-cash)
 
 func _display_arrival(progress: float, time: float, swap_time: float) -> void:
 	if not transitions.active or transitions.settings.get("reduce_motion",false): return
@@ -222,37 +223,30 @@ func _act(action: Callable) -> void:
 	if not ok: feedback.play("진행 상태를 다시 확인해 주세요.")
 
 func _home() -> void:
-	var eyebrow = _label("작은 가게, 커다란 한몫",28,GOLD); eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(eyebrow)
-	var title = _label("한몫상점",76,CREAM); title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(title)
-	var portraits = HBoxContainer.new(); portraits.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in [0,2,7]: portraits.add_child(_texture(ShopArt.portrait(i),142))
-	content.add_child(portraits)
-	var card = _panel(content,Color(0.12,0.2,0.16,0.94))
-	card.add_child(_wrap("팔아서 벌고, 사서 조합하고.",32,GOLD))
-	card.add_child(_wrap("5일 · 50명의 손님\n마지막에 현금 25,000G를 남겨보세요."))
-	card.add_child(_wrap("일반 상품은 팔아도 남아요.\n1회용 상품만 한 개씩 소모돼요.",26,MUTED))
-	if not game.run().is_empty() and game.run().phase != "RESULT":
-		if ShopNeeds.version(game.run())==1: content.add_child(_wrap("진행 중인 판은 기존 손님 요청 유지\n새 게임부터 다른 용무로 방문해요.",26,MUTED))
-		content.add_child(_button("이어 하기 · %d일차 %sG" % [game.run().day,_money(game.run().cash)],func(): on_home=false; _render(),true))
-	else:
-		content.add_child(_button("가게 열기",func(): _new_game(),true))
-	var row = HBoxContainer.new(); content.add_child(row)
-	for pair in [["상품 도감",_collection],["기록",_records],["설정",_settings]]:
-		var b = _button(pair[0],pair[1]); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(b)
-	var footer = _label("최고 현금 %sG  ·  PATCH 09 / v0.9.0" % _money(game.data.profile.best),24,MUTED)
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; content.add_child(footer)
+	ShopNavigationView.home(self)
 
 func _new_game() -> void:
-	on_home = false
-	game.start()
-	feedback.play("가게 문을 열었어요.","day")
+	ShopNavigationView.request(self)
+
+func _reset_run_view() -> void:
+	if is_instance_valid(transitions):
+		transitions.finish(false);transitions.last_key=""
+	for sc in find_children("*","ScrollContainer",true,false):
+		if sc is ShopScroll: sc.cancel_gesture()
+	feedback.clear();_close_modal(false)
+	selected="";selected_support="";selected_replacement=""
+	inventory_family="";inventory_order=0;inventory_scroll=0;inventory_anchor={}
+	management_tab="inventory";management_scroll={"order":0,"clear":0,"synergy":0}
+	selected_order_family="";selected_clear="";show_store_effects=false
+	main_scroll_position=0;support_scroll_position=0;rendered_key="";gesture_block_until=0
+	view_run_id=str(game.run().get("id",""))
 
 func _hud() -> void:
 	var run: Dictionary=game.run()
 	var row=HBoxContainer.new(); content.add_child(row)
 	var box=VBoxContainer.new(); box.size_flags_horizontal=Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation",0); row.add_child(box)
 	var cash_label=_label("%sG · %d/5일" % [_money(run.cash),run.day],30,GOLD);cash_label.name="CashLabel";box.add_child(cash_label)
-	var goal_label=_label("목표 25,000G · " + ("달성 중" if run.cash>=25000 else "%sG 남음" % _money(25000-run.cash)),26,MUTED);goal_label.name="GoalLabel";box.add_child(goal_label)
+	var goal_label=_label("목표 달성 중" if run.cash>=25000 else "목표까지 %sG" % _money(25000-run.cash),26,MUTED);goal_label.name="GoalLabel";box.add_child(goal_label)
 	var menu=_button("메뉴",_settings,false,76); menu.custom_minimum_size.x=90; row.add_child(menu);row.set_meta("dock","top")
 	if not game.saver.last_error.is_empty(): content.add_child(_label("저장 실패 · 메뉴에서 백업",26,RED))
 
@@ -261,23 +255,13 @@ func _support_screen() -> void:
 
 func _trade_screen() -> void:
 	var run: Dictionary=game.run(); var selling: bool=run.phase=="SELL"; var customer: Dictionary=game.customer()
-	var portrait_panel=PanelContainer.new(); portrait_panel.add_theme_stylebox_override("panel",_style(Color(0.12,0.2,0.16,0.94),Color("738264"),1)); content.add_child(portrait_panel);portrait_panel.set_meta("dock","top")
-	var dialogue_box=VBoxContainer.new();dialogue_box.add_theme_constant_override("separation",2);portrait_panel.add_child(dialogue_box)
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); dialogue_box.add_child(row)
-	var portrait=_texture(ShopArt.portrait(customer.icon),60);portrait.name="CustomerPortrait";row.add_child(portrait)
-	var person=VBoxContainer.new(); person.size_flags_horizontal=Control.SIZE_EXPAND_FILL; person.add_theme_constant_override("separation",0); row.add_child(person)
-	person.add_child(_label("%s · %s (%d/10)" % [customer.name,customer.title,int(run.customer_index)+1],26,GOLD))
-	person.add_child(_label("찾는 물건이 있어요" if selling else "직전 거래 · 상세 보기",26,MUTED))
-	var speech: Label=_wrap(ShopCustomerDialogue.panel_text(run,customer),26,CREAM)
-	speech.name="CustomerSpeech";speech.custom_minimum_size.x=10
-	if selling: dialogue_box.add_child(speech)
-	else: ShopReceiptView.attach(self,dialogue_box,speech)
+	ShopTradeView.customer_panel(self,run,customer,selling)
 	var phase_row=HBoxContainer.new(); phase_row.set_meta("dock","top");content.add_child(phase_row)
-	var title_text: String="판매할 상품" if selling else "매입할 상품"
+	var title_text: String="상품 판매" if selling else "매입 · 남은 판매 %d회" % ShopBuildImpact.remaining(run)
 	if not selling and run.management.offer_mode=="ordered": title_text=ShopCatalog.FAMILIES[run.management.offer_family]+" 발주"
 	var title=_label(title_text,28,GOLD); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; phase_row.add_child(title)
-	var inventory=_button("보유·관리 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
-	inventory.name="InventoryAnchor";inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=244; phase_row.add_child(inventory)
+	var inventory=_button("보유 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
+	inventory.name="InventoryAnchor";inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=180; phase_row.add_child(inventory)
 	ShopSynergyView.shelf(self,content)
 	var chain: String=ShopSupportView.chain_status(run)
 	if not chain.is_empty(): content.add_child(_wrap(chain,26,GREEN))
@@ -289,7 +273,9 @@ func _trade_screen() -> void:
 	var remaining: int=int(run.sale_rerolls if selling else run.buy_rerolls); var cost: int=ShopPrices.reroll(run)
 	var reroll=_button("재입고 %dG" % cost if remaining else "재입고 완료",func(): _act(func(): return game.reroll(int(run.action_seq))),false,76)
 	reroll.custom_minimum_size.x=190; reroll.add_theme_font_size_override("font_size",26); reroll.disabled=remaining==0 or int(run.cash)<cost; action_row.add_child(reroll)
-	var confirm=_button("판매 확정" if selling else "매입 확정",_confirm_trade,true,76); confirm.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if remaining>0 and int(run.cash)<cost: reroll.text="재입고\n%dG 부족" % (cost-int(run.cash))
+	var full: bool=not selling and ShopRunState.total(run)>=ShopRunState.capacity(run)
+	var confirm=_button("판매 확정" if selling else "교체 후 매입" if full else "매입 확정",_confirm_trade,true,76); confirm.name="ConfirmTrade";confirm.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	confirm.disabled=selected.is_empty() or (not selling and (ShopPrices.buy(run,selected)>int(run.cash) or int(run.inventory.get(selected,0))>=3)); action_row.add_child(confirm)
 	if not selling:
 		var skip=_button("매입 없이 다음 손님",func(): _act(func(): return game.skip_buy(int(run.action_seq))),false,76)
@@ -310,12 +296,13 @@ func _confirm_trade() -> void:
 	elif ShopRunState.total(game.run()) >= ShopRunState.capacity(game.run()): _replacement(id,seq)
 	else: _act(func(): return game.buy(id,seq))
 
-func _popup(title: String, on_close: Callable = Callable()) -> VBoxContainer:
-	_close_modal()
+func _popup(title: String, on_close: Callable = Callable(), preferred_height: float=910) -> VBoxContainer:
+	_close_modal(false)
+	modal_height=preferred_height
 	var dim = ColorRect.new(); dim.name="Dim"; dim.color=Color(0.02,0.05,0.03,0.85)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); overlay.add_child(dim)
 	var center = CenterContainer.new(); center.name="Center"; center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); overlay.add_child(center)
-	modal = PanelContainer.new(); modal.custom_minimum_size=Vector2(minf(508,get_viewport_rect().size.x-24),minf(910,get_viewport_rect().size.y-24))
+	modal = PanelContainer.new(); modal.custom_minimum_size=Vector2(minf(508,get_viewport_rect().size.x-24),minf(modal_height,get_viewport_rect().size.y-24))
 	modal.add_theme_stylebox_override("panel",_style(Color("22392e"),GOLD,2,20)); center.add_child(modal)
 	var outer = VBoxContainer.new(); outer.add_theme_constant_override("separation",10); modal.add_child(outer)
 	modal_header=VBoxContainer.new();outer.add_child(modal_header)
@@ -325,21 +312,29 @@ func _popup(title: String, on_close: Callable = Callable()) -> VBoxContainer:
 	modal_footer=HBoxContainer.new();outer.add_child(modal_footer)
 	var close_button=_button("보유 목록으로" if on_close.is_valid() else "닫기",on_close if on_close.is_valid() else _close_modal,false,76)
 	close_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;modal_footer.add_child(close_button)
+	ShopUiStyle.reveal(modal,game.data.settings)
 	return body
 
-func _close_modal() -> void:
+func _close_modal(remember: bool=true) -> void:
+	if remember and is_instance_valid(modal_scroll):
+		match str(modal_scroll.name):
+			"InventoryScroll": inventory_scroll=modal_scroll.scroll_vertical;inventory_anchor=modal_scroll.bookmark()
+			"SynergyScroll": management_scroll.synergy=modal_scroll.scroll_vertical
+			"ManagementScroll": management_scroll[management_tab]=modal_scroll.scroll_vertical
 	if is_instance_valid(overlay): _clear(overlay)
 	modal = null; modal_scroll=null; modal_footer=null;modal_header=null
 
 func _message(title: String, text: String) -> void:
-	var body = _popup(title); body.add_child(_wrap(text))
+	var body = _popup(title,Callable(),430); body.add_child(_wrap(text))
 
 func _item_detail(id: String, selling: bool) -> void:
 	ShopTradeView.detail(self,id,selling)
 
 func _inventory() -> void:
-	management_tab="inventory"
-	ShopInventoryView.open(self)
+	match management_tab:
+		"synergy": ShopSynergyView.open(self)
+		"order", "clear": ShopManagementView.open(self,management_tab)
+		_: ShopInventoryView.open(self)
 
 func _replacement(id: String, seq: int) -> void:
 	selected_replacement=""
@@ -387,11 +382,11 @@ func _result_screen() -> void:
 	_stats(box,result.stats,result.get("service_stats",ShopManagement.stats()))
 	_ledger(box,result.get("ledger",ShopLedger.blank(true)))
 	ShopSynergyView.summary(self,box)
-	var restart=_button("다시 가게 열기",_new_game,true);restart.set_meta("dock","bottom");content.add_child(restart)
+	var restart=_button("새 게임 시작",_new_game,true);restart.set_meta("dock","bottom");content.add_child(restart)
 	var row=HBoxContainer.new();row.set_meta("dock","bottom"); content.add_child(row)
 	var inventory=_button("보유 조합",_inventory); inventory.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(inventory)
 	var supports=_button("선택 지원",func(): ShopSupportView.record(self,_popup("선택한 지원"),result.get("support_snapshot",null)));supports.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(supports)
-	var home=_button("처음",func(): on_home=true; _render()); home.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(home)
+	var home=_button("홈으로",func(): on_home=true; _render()); home.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(home)
 
 func _collection() -> void:
 	var body = _popup("상품 도감 %d/36" % game.data.profile.discovered.size())
@@ -422,25 +417,7 @@ func _records() -> void:
 		ShopSynergyView.record(self,box,record.get("build_snapshot",null))
 
 func _settings() -> void:
-	var body=_popup("상점 메뉴")
-	if not game.run().is_empty() and ShopNeeds.version(game.run())==1: body.add_child(_wrap("진행 중인 판은 기존 손님 요청 유지\n새 게임부터 다른 용무로 방문해요.",26,MUTED))
-	body.add_child(_label("PATCH 09 · v0.9.0",26,MUTED))
-	if not game.run().is_empty() and ShopItemRules.version(game.run())==1: body.add_child(_wrap("기존 판의 상품 효과 유지 · 새 게임부터 신규 연결 적용",26,MUTED))
-	if not game.run().is_empty() and int(game.run().support_rules_version)==1: body.add_child(_wrap("진행 중인 판은 기존 지원 유지
-새 게임부터 신규 지원 적용",26,MUTED))
-	body.add_child(_button("소리: " + ("켜짐" if game.data.settings.sound else "꺼짐"),func(): game.setting("sound",not game.data.settings.sound); feedback.settings=game.data.settings; _settings()))
-	body.add_child(_button("빠른 연출: " + ("켜짐" if game.data.settings.fast else "꺼짐"),func(): game.setting("fast",not game.data.settings.fast); feedback.settings=game.data.settings; _settings()))
-	body.add_child(_button("동작 줄이기: " + ("켜짐" if game.data.settings.get("reduce_motion",false) else "꺼짐"),func(): game.setting("reduce_motion",not game.data.settings.get("reduce_motion",false)); atmosphere.reduced=game.data.settings.get("reduce_motion",false); _settings()))
-	body.add_child(_button("거래 방법 다시 보기",_help))
-	body.add_child(_button("발견 도감",_collection))
-	body.add_child(_button("최근 기록",_records))
-	body.add_child(_button("저장 백업 내보내기",_export_backup))
-	body.add_child(_button("저장 백업 가져오기",_import_screen))
-	if not game.run().is_empty() and game.run().phase != "RESULT":
-		body.add_child(_button("이번 영업 포기",_abandon_confirm))
-		body.add_child(_button("처음 화면 · 진행 유지",func(): on_home=true; _close_modal(); _render()))
-	body.add_child(_wrap("결정마다 이 기기에 자동 저장해요. 다른 주소·브라우저와는 공유되지 않아요. 브라우저 데이터 삭제 전에 백업해 주세요.",26,MUTED))
-	if not game.saver.last_error.is_empty(): body.add_child(_wrap(game.saver.last_error,26,RED))
+	ShopNavigationView.menu(self)
 
 func _help() -> void:
 	var body=_popup("작은 상점 설명서")
@@ -505,7 +482,7 @@ func _ledger(parent: Node, ledger: Dictionary) -> void:
 
 func _layout_main() -> void:
 	content.custom_minimum_size.y=get_viewport_rect().size.y-24
-	if game.run().phase in ["INITIAL_SUPPORT","DAY_START"]: return
+	if not on_home and game.run().phase in ["INITIAL_SUPPORT","DAY_START"]: return
 	var children: Array=content.get_children()
 	for child in children: content.remove_child(child)
 	var header=VBoxContainer.new();header.add_theme_constant_override("separation",4);content.add_child(header)
@@ -517,6 +494,7 @@ func _layout_main() -> void:
 			"top": header.add_child(child)
 			"bottom": footer.add_child(child)
 			_: body.add_child(child)
+	if on_home: body.alignment=BoxContainer.ALIGNMENT_CENTER
 	main_scroll.set_deferred("scroll_vertical",main_scroll_position)
 
 func _process(delta: float) -> void:

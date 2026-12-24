@@ -25,7 +25,7 @@ func run_checks() -> void:
 			scene._close_modal();scene.game.data=base.duplicate(true);scene.on_home=false;scene.gesture_block_until=0;scene.inventory_scroll=0;scene.inventory_anchor={};scene.selected="";scene._render()
 			var sc: ShopScroll
 			match screen:
-				"inventory":scene._inventory();sc=scene.modal_scroll
+				"inventory":ShopInventoryView.open(scene);sc=scene.modal_scroll
 				"synergy":ShopSynergyView.open(scene);sc=scene.modal_scroll
 				"collection":scene._collection();sc=scene.modal_scroll
 				"settings":scene._settings();sc=scene.modal_scroll
@@ -54,7 +54,7 @@ func run_checks() -> void:
 			if is_instance_valid(scene.modal_footer):expect(scene.modal_footer.get_global_rect().end.y<=size.y,"footer visible "+screen)
 			await create_timer(0.20).timeout
 		# Exact anchor restore after an item detail and responsive layout.
-		scene._close_modal();scene.game.data=base.duplicate(true);scene._inventory();await settle()
+		scene._close_modal();scene.game.data=base.duplicate(true);ShopInventoryView.open(scene);await settle()
 		scene.modal_scroll.scroll_vertical=520;await settle()
 		var mark: Dictionary=scene.modal_scroll.bookmark();scene.inventory_anchor=mark;scene.inventory_scroll=scene.modal_scroll.scroll_vertical
 		ShopTradeView.detail(scene,"pearl_staff",true,func(): ShopInventoryView.open(scene));await settle()

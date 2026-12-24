@@ -93,7 +93,7 @@ static func shelf(v: Control, parent: Node) -> void:
 			if not source in ids: ids.append(source)
 	var b: Button=v._button("",func(): open(v,true),false,76);b.name="SynergyShelf";parent.add_child(b)
 	var margin=MarginContainer.new();margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,6)
+	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,4)
 	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.add_child(margin)
 	var row=HBoxContainer.new();row.mouse_filter=Control.MOUSE_FILTER_IGNORE;margin.add_child(row)
 	var compact: bool=v.get_viewport_rect().size.y<=960
@@ -103,7 +103,7 @@ static func shelf(v: Control, parent: Node) -> void:
 	label.name="ShelfGoalText";label.custom_minimum_size.x=10;row.add_child(label)
 	if not compact and ids.size()>3: label.text+=" · 외 %d종" % (ids.size()-3)
 	label.minimum_size_changed.connect(func():
-		if is_instance_valid(b): b.custom_minimum_size.y=maxf(76,label.get_combined_minimum_size().y+12))
+		if is_instance_valid(b): b.custom_minimum_size.y=maxf(76,label.get_combined_minimum_size().y+8))
 
 static func summary(v: Control, parent: Node) -> void:
 	var run: Dictionary=v.game.run()
