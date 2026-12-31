@@ -77,6 +77,7 @@ static func buy_changes(run: Dictionary, id: String, customer: Dictionary, repla
 	after.cash -= buy(run, id)
 	if not replacement.is_empty(): ShopRunState.remove_copy(after, replacement)
 	ShopRunState.add_copy(after, id)
+	ShopItemGrowth.purchase(run,after,buy(run,id),replacement)
 	var changes: Array = []
 	for owned in run.inventory:
 		if not after.inventory.has(owned): continue

@@ -188,11 +188,12 @@ class StageCanvas extends Control:
 			stamp(center,fade)
 		if not v.trade_growth.is_empty() and p>=0.28 and p<0.68:
 			var growth_fade: float=sin(clampf((p-0.28)/0.40,0,1)*PI)
-			var target: String=str(v.trade_growth[0].id)
-			var point: Vector2=inventory+Vector2(-52,0)
+			var source: Vector2=center if v.action=="buy" else customer
 			var glow: Color=Color("8ed5a4");glow.a=growth_fade
-			draw_line(customer,point,glow,3,true)
-			item(target,point,58,growth_fade)
+			for i in range(mini(3,v.trade_growth.size())):
+				var point: Vector2=inventory+Vector2(-52-i*60,0)
+				draw_line(source,point,glow,3,true)
+				item(str(v.trade_growth[i].id),point,52,growth_fade)
 		if v.new_customer and not v.closing:
 			if p<0.70 and int(v.old_customer)>=0:
 				portrait(v.old_customer,customer+Vector2(-smoothstep(0.48,0.70,p)*110,0),1-smoothstep(0.48,0.70,p))

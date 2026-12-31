@@ -30,7 +30,7 @@ static func home(v: Control) -> void:
 	var row: HBoxContainer=HBoxContainer.new();row.set_meta("dock","bottom");v.content.add_child(row)
 	for pair in [["상품 도감",v._collection],["최근 기록",v._records],["설정",v._settings]]:
 		var b: Button=v._button(pair[0],pair[1]);b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(b)
-	var footer: Label=v._label("최고 %sG · PATCH 10 / v0.10.0" % v._money(v.game.data.profile.best),24,v.MUTED)
+	var footer: Label=v._label("최고 %sG · PATCH 11 / v0.11.0" % v._money(v.game.data.profile.best),24,v.MUTED)
 	footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;footer.set_meta("dock","bottom");v.content.add_child(footer)
 	v._layout_main()
 
@@ -56,7 +56,7 @@ static func menu(v: Control) -> void:
 	if active(v):
 		body.add_child(v._label("영업 종료",28,v.RED))
 		var finish: Button=v._button("이번 영업 마치기",v._abandon_confirm);finish.add_theme_color_override("font_color",v.RED);body.add_child(finish)
-	body.add_child(v._label("PATCH 10 · v0.10.0",26,v.MUTED))
+	body.add_child(v._label("PATCH 11 · v0.11.0",26,v.MUTED))
 	if active(v):
 		if ShopNeeds.version(v.game.run())==1: body.add_child(v._wrap("기존 손님 요청 유지 · 새 게임부터 다른 용무로 방문해요.",26,v.MUTED))
 		if ShopItemRules.version(v.game.run())==1: body.add_child(v._wrap("기존 상품 효과 유지 · 새 게임부터 신규 연결 적용",26,v.MUTED))

@@ -684,5 +684,56 @@
         "percent": 200
       }
     }
+  },
+  {
+    "id": "regulars_sword",
+    "name": "단골의 검",
+    "family": "melee",
+    "subtype": "sword",
+    "rarity": 1,
+    "buy": 450,
+    "sell": 320,
+    "description": "이 검을 판매할 때마다 +1중첩 · 중첩당 기본가 +35G · 최대 12중첩",
+    "consumable": false,
+    "icon": 36,
+    "effects": {
+      "trade_growth": "own_sale",
+      "stack_value": 35,
+      "stack_cap": 12
+    }
+  },
+  {
+    "id": "salvage_crossbow",
+    "name": "회수 쇠뇌",
+    "family": "ranged",
+    "subtype": "crossbow",
+    "rarity": 1,
+    "buy": 500,
+    "sell": 360,
+    "description": "보유 중 소모품을 판매할 때마다 +1중첩 · 중첩당 기본가 +45G · 최대 10중첩",
+    "consumable": false,
+    "icon": 37,
+    "effects": {
+      "trade_growth": "consumable_sale",
+      "stack_value": 45,
+      "stack_cap": 10
+    }
+  },
+  {
+    "id": "merchant_ledger",
+    "name": "행상 장부",
+    "family": "magic",
+    "subtype": "document",
+    "rarity": 1,
+    "buy": 480,
+    "sell": 300,
+    "description": "보유 중 실제 상품 매입액 300G마다 +1중첩 · 중첩당 기본가 +40G · 최대 12중첩. 처음 사는 비용은 제외",
+    "consumable": false,
+    "icon": 38,
+    "effects": {
+      "trade_growth": "purchase_spend",
+      "stack_value": 40,
+      "stack_cap": 12
+    }
   }
 ]

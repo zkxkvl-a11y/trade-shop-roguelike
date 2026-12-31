@@ -68,7 +68,9 @@ static func selection(v: Control) -> void:
 		if selling:
 			var quote: Dictionary=ShopTradeContext.quote(run,id,v.game.customer(),v.selected,ShopTradeContext.SALE_SELECTED)
 			lines.append("이번 거래 수령 %sG" % v._money(quote.total))
-			lines.append("1개 소모 · 상세" if item.consumable else "반복 판매 · 상세")
+			var trade_growth: Array=ShopPreview.sale_growth(run,id,v.game.customer())
+			var new_growth: Array=trade_growth.filter(func(row: Dictionary): return row.id in ShopItemRules.NEW_ITEMS)
+			lines.append(("1개 소모" if item.consumable else "반복 판매")+(" · "+str(new_growth[0].text) if not new_growth.is_empty() else " · 상세"))
 			var risks: Array=ShopBuildImpact.sale_risks(run,id)
 			# Consumption already has its own line; use the remaining slot for build loss.
 			var effects: Array=risks.filter(func(row: Dictionary): return row.id!=id or row.kind=="stack_loss")
@@ -78,7 +80,9 @@ static func selection(v: Control) -> void:
 			else:
 				var growing: Array=ShopPreview.sale_growth(run,id,v.game.customer())
 				lines.append(growing[0].text if not growing.is_empty() else ShopInsights.short_effect(run,id))
-				if int(run.day)==5 and int(run.customer_index)==9: lines.append("마지막 판매 · 이후 판매 없음")
+			if int(run.day)==5 and int(run.customer_index)==9:
+				if lines.size()>=3: lines[2]="마지막 판매 · 이후 판매 없음"
+				else: lines.append("마지막 판매 · 이후 판매 없음")
 		else:
 			var impact: Dictionary=ShopBuildImpact.buy(run,id)
 			lines.append("지출 %sG · %s" % [v._money(impact.cost),("%dG 부족" % -int(impact.cash_after) if impact.cash_after<0 else "남는 %sG" % v._money(impact.cash_after))])
@@ -115,6 +119,7 @@ static func impact_details(v: Control,body: VBoxContainer,id: String,replacement
 		body.add_child(v._wrap("교체품을 고르면 정확한 조합 변화가 표시돼요.",26,v.RED)); return
 	body.add_child(v._wrap("마지막 매입 · 이후 판매 없음" if p.final else "남은 판매 %d회 · 재등장 보장 아님\n보유 효과 비교 · 손님 배율 적용 전" % p.remaining,26,v.MUTED))
 	if not p.final: body.add_child(v._wrap("새 보유 효과 · "+ShopItemRules.description(v.game.run(),id),26))
+	for line in ShopItemGrowth.lines(v.game.run(),id): body.add_child(v._wrap(line,26,v.MUTED))
 	if p.entries.is_empty(): body.add_child(v._wrap("기존 조합의 현재 변화 없음"))
 	var goal_text: String=ShopBuildGoals.candidate(v.game.run(),id,replacement)
 	if not goal_text.is_empty(): body.add_child(v._wrap("목표 변화 · "+goal_text,26,v.GOLD))

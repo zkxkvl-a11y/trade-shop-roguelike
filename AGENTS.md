@@ -18,3 +18,5 @@
 - Full-capacity replacement is atomic; cancel has no effect. The last permanent good cannot be discarded. Inventory copies max 3, base capacity 18.
 - Keep source art files and asset provenance. Generated atlas cells use AtlasTexture regions; do not replace polished assets with emoji placeholders.
 - Never modify unrelated repositories. Never commit credentials or build outputs. Report build/deploy blockers precisely if unresolved.
+
+- Authorized PATCH 11: `docs/PATCH11_PLAN_KO.md`. Add three transaction-growth goods and three initial supports, schema 8 and item rules v3. Old v1/v2 runs retain the exact 36-item sampler order/RNG. Preserve all old coefficients and independent support/demand versions. Focused fixed-state checks and three isolated Web transactions cover sword sale, consumable sale and ledger purchase; no full playthrough.

@@ -24,7 +24,12 @@ static func open(v: Control, focus: bool = false) -> void:
 		var card: VBoxContainer=v._panel(body)
 		card.add_child(v._label(build.name,30,v.GOLD));card.add_child(v._wrap(build.hint,26,v.MUTED))
 		card.add_child(v._wrap("대표 상품과 실제 조건 · 추가 세트 보너스 없음",26,v.MUTED))
-		for id in build.items:
+		var item_ids: Array=build.items.filter(func(id: String): return ShopItemRules.eligible(run,id))
+		item_ids.sort_custom(func(a: String,b: String):
+			var pa: int=2 if run.get("goal_item","")==a else 1 if run.inventory.has(a) else 0
+			var pb: int=2 if run.get("goal_item","")==b else 1 if run.inventory.has(b) else 0
+			return pa>pb if pa!=pb else build.items.find(a)<build.items.find(b))
+		for id in item_ids:
 			var item: Dictionary=ShopCatalog.item(id)
 			var g: Dictionary=ShopBuildGoals.inspect(run,id)
 			var text: String=item.name+" · "+g.state+"\n"+str(g.lines[0])
@@ -47,8 +52,9 @@ static func related(v: Control, body: VBoxContainer, id: String, back: Callable)
 		var ids: Array=ShopSynergies.related(run,id,incoming)
 		if ids.is_empty(): body.add_child(v._wrap("현재 연결된 보유품 없음",26,v.MUTED))
 		for other in ids:
-			var b: Button=v._button("%s ×%d · 관련 효과" % [ShopCatalog.item(other).name,run.inventory[other]],func(): item_detail(v,other,back),false,76)
+			var b: Button=v._button("%s ×%d · %s" % [ShopCatalog.item(other).name,run.inventory[other],"소모품 판매 후 성장" if (id=="salvage_crossbow" and ShopCatalog.item(other).consumable) or (other=="salvage_crossbow" and ShopCatalog.item(id).consumable) else "관련 효과"],func(): item_detail(v,other,back),false,76)
 			b.name="Related_"+("in_" if incoming else "out_")+other;b.add_theme_font_size_override("font_size",26);body.add_child(b)
+	if not ShopItemRules.eligible(run,id): return
 	var target: Button=v._button("목표 해제" if run.get("goal_item","")==id else "이 상품 목표 고정",func():
 		v.game.pin_goal("" if run.get("goal_item","")==id else id);v._render();item_detail(v,id,back)
 	,true,76)

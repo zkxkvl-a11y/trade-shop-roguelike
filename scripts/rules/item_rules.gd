@@ -3,7 +3,8 @@ extends RefCounted
 
 # Never mutate the global catalog: legacy and new runs may be inspected together.
 static func version(run: Dictionary) -> int:
-	return int(run.get("item_rules_version",1))
+	var value=run.get("item_rules_version",1)
+	return int(value) if value is int or value is float else 0
 
 static func effects(run: Dictionary, id: String) -> Dictionary:
 	var original: Dictionary=ShopCatalog.item(id).effects
@@ -33,3 +34,25 @@ static func description(run: Dictionary, id: String) -> String:
 
 static func event_name(event: String) -> String:
 	return {"customer_start":"손님마다","perfect":"취향 적중마다","gem_perfect":"보석 적중마다"}.get(event,"이벤트마다")
+
+const NEW_ITEMS=["regulars_sword","salvage_crossbow","merchant_ledger"]
+const NEW_INITIAL=["start_regulars","start_salvage","start_merchant"]
+
+static func eligible(run: Dictionary, id: Variant) -> bool:
+	return id is String and ShopCatalog.items.has(id) and (version(run)>=3 or id not in NEW_ITEMS)
+
+static func pool(run: Dictionary) -> Array:
+	# Retain catalog insertion order: changing it changes old seeded draws.
+	return ShopCatalog.items.keys().filter(func(id: String): return eligible(run,id))
+
+static func initial_offers(run: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var legacy: Array=[]
+	for support in ShopCatalog.supports.initial:
+		if support.id not in NEW_INITIAL: legacy.append(support.id)
+	if version(run)<3: return ShopOffers.sample_unique(legacy,3,rng)
+	var result: Array=ShopOffers.sample_unique(legacy,1,rng)
+	result.append_array(ShopOffers.sample_unique(NEW_INITIAL,1,rng))
+	var remaining: Array=legacy+NEW_INITIAL
+	for id in result: remaining.erase(id)
+	result.append_array(ShopOffers.sample_unique(remaining,1,rng))
+	return result

@@ -15,6 +15,10 @@ static func metric_name(rule: Dictionary) -> String:
 	return "보유 조건"
 
 static func short_effect(run: Dictionary,id: String) -> String:
+	if id in ShopItemRules.NEW_ITEMS:
+		var n: int=int(run.stacks.get(id,0))
+		var trigger: String={"regulars_sword":"검 판매 뒤 +1","salvage_crossbow":"소모품 판매 뒤 +1","merchant_ledger":"매입 300G마다 +1"}[id]
+		return "%s · %d/%d중첩" % [trigger,n,ShopItemGrowth.cap(id)]
 	var lines: Array=ShopSynergies.lines(run,id)
 	return " · ".join(lines.slice(0,2)) if not lines.is_empty() else "반복 판매 상품"
 

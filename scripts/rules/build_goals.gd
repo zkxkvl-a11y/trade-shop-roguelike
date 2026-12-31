@@ -7,7 +7,7 @@ static func inspect(run: Dictionary, id: String) -> Dictionary:
 	var owned: bool=run.inventory.has(id)
 	var effect: Dictionary=ShopItemRules.effects(run,id)
 	var condition: Dictionary=ShopEffects.condition(run,id)
-	var lines: Array=[]
+	var lines: Array=ShopItemGrowth.lines(run,id)
 	var pending: bool=not condition.is_empty() and not condition.active
 	if not condition.is_empty():
 		lines.append("%s %d/%d · %s" % [ShopInsights.metric_name(condition.rule),condition.count,condition.required,"가동" if owned and condition.active else "조건 모으기"])
@@ -78,10 +78,13 @@ static func candidate(run: Dictionary, id: String, replacement: String = "") -> 
 	after.cash-=ShopPrices.buy(run,id)
 	if not replacement.is_empty(): ShopRunState.remove_copy(after,replacement)
 	ShopRunState.add_copy(after,id)
+	if target=="salvage_crossbow" and after.inventory.has(target) and ShopCatalog.item(id).consumable:
+		return "소모품을 판매하면 회수 쇠뇌 +1 · 매입 즉시 성장 없음"
 	return progress(run,after,target)
 
 static func availability(run: Dictionary, id: String) -> String:
 	var item: Dictionary=ShopCatalog.item(id)
+	if not ShopItemRules.eligible(run,id): return "이 판은 기존 상품 풀 · 새 게임에서 등장"
 	if int(run.inventory.get(id,0))>=3: return "보유 상한 · 구매 풀 제외"
 	if run.condition.id=="shortage" and run.condition.get("family","")==item.family: return "오늘 품귀 · 구매 풀 제외"
 	if int(ShopCatalog.balance.rarity_weights[int(run.day)-1][int(item.rarity)])==0: return "오늘 등급 제한 · 구매 풀 제외"

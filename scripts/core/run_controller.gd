@@ -43,9 +43,7 @@ func start(seed_value: int = -1) -> void:
 		rng.randomize(); seed_value = rng.randi()
 	data.run = ShopRunState.new_run(seed_value)
 	_random_restore()
-	var ids: Array = []
-	for support in ShopCatalog.supports.initial: ids.append(support.id)
-	data.run.support_offers = ShopOffers.sample_unique(ids, 3, rng)
+	data.run.support_offers = ShopItemRules.initial_offers(data.run,rng)
 	_commit()
 
 # Prepare the complete replacement off to the side. A failed save never replaces
@@ -139,6 +137,7 @@ func sell(id: String, seq: int) -> bool:
 	if quote.perfect:
 		data.run.stats.perfect += 1
 		ShopEffects.sale_trigger(data.run,id,true)
+	ShopItemGrowth.sale(data.run,id)
 	data.run.next_bonus = int(ShopItemRules.effects(data.run,id).get("next_bonus",0))
 	if int(data.run.support_rules_version)==2:
 		data.run.support_runtime.reserved_cash=ShopSupportRules.future_reservation(data.run,id)
@@ -169,6 +168,7 @@ func buy(id: String, seq: int, replacement: String = "") -> bool:
 	if full: ShopRunState.remove_copy(data.run,replacement)
 	ShopRunState.add_copy(data.run,id)
 	data.run.cash -= price; data.run.stats.buys += price
+	ShopItemGrowth.purchase(before,data.run,price,replacement)
 	discover(id)
 	data.settings.buy_hint_seen=true
 	var transaction: Dictionary=data.run.duplicate(true)
@@ -241,6 +241,8 @@ func _end_customer() -> void:
 		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
 		data.run.day_summary.service_stats = ShopManagement.day_stats(data.run)
 		data.run.day_summary.ledger = data.run.day_ledger.duplicate(true)
+		data.run.day_summary.build_snapshot=ShopSynergies.snapshot(data.run)
+		data.run.day_summary.build_inventory=data.run.inventory.duplicate(true)
 		data.run.phase = "DAY_END"
 		last_feedback = {"text":"%d일차 영업 마감" % int(data.run.day),"kind":"day"}
 		if int(data.run.day) == int(ShopCatalog.balance.days): _finish(false)
@@ -292,7 +294,7 @@ func _finish(abandoned: bool) -> void:
 		if not abandoned: data.profile.best = maxi(int(data.profile.best),int(data.run.cash))
 
 func pin_goal(id: String) -> void:
-	if data.run.is_empty() or (not id.is_empty() and not ShopCatalog.items.has(id)): return
+	if data.run.is_empty() or (not id.is_empty() and not ShopItemRules.eligible(data.run,id)): return
 	data.run.goal_item=id
 	if persist_enabled: saver.save_data(data)
 

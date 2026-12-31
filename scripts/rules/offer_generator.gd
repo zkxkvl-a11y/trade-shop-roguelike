@@ -14,7 +14,7 @@ static func ordered_pool(run: Dictionary, family: String) -> Array:
 	if not ShopCatalog.FAMILIES.has(family): return pool
 	if run.condition.id=="shortage" and run.condition.get("family","")==family: return pool
 	var weights: Array=ShopCatalog.balance.rarity_weights[int(run.day)-1]
-	for id in ShopCatalog.items:
+	for id in ShopItemRules.pool(run):
 		var item: Dictionary=ShopCatalog.item(id)
 		if item.family==family and int(run.inventory.get(id,0))<3 and int(weights[int(item.rarity)])>0: pool.append(id)
 	return pool
@@ -46,7 +46,7 @@ static func sale(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 
 static func buy(run: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var groups: Array = [[],[],[]]
-	for id in ShopCatalog.items:
+	for id in ShopItemRules.pool(run):
 		var item: Dictionary = ShopCatalog.item(id)
 		if int(run.inventory.get(id, 0)) >= int(ShopCatalog.balance.max_copies): continue
 		if run.condition.id == "shortage" and item.family == run.condition.get("family", ""): continue

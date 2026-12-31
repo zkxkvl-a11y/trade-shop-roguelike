@@ -7,13 +7,14 @@ func expect(value: bool,label: String) -> void:
  checks+=1
  if not value: failures+=1; push_error("PATCH02 CHECK: "+label)
 func fixture() -> ShopRunController:
- var game=ShopRunController.new(false);game.start(42);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+ var game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,42);game.choose_support(game.run().support_offers[0],game.run().action_seq)
  ShopTestFixtures.legacy_customers(game.run())
  game.run().supports=[];game.run().condition={"id":"neutral"};game.run().next_bonus=0
  return game
 func legacy(data: Dictionary) -> Dictionary:
  var old=data.duplicate(true);old.schema_version=1;old.game_version="0.1.0"
  ShopTestFixtures.strip_demand_fields(old.run)
+ old.run.day_summary.erase("build_snapshot");old.run.day_summary.erase("build_inventory")
  old.settings.erase("sell_hint_seen");old.settings.erase("buy_hint_seen")
  if not old.run.is_empty():
   old.run.erase("item_rules_version");old.run.erase("goal_item");old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot");old.run.result.erase("build_snapshot")
@@ -76,7 +77,7 @@ func _initialize() -> void:
  # Upgrade each persisted phase without replaying previous decisions.
  for phase in ["INITIAL_SUPPORT","SELL","BUY","DAY_START","DAY_END","RESULT"]:
   game=fixture();run=game.run()
-  if phase=="INITIAL_SUPPORT":game.start(42)
+  if phase=="INITIAL_SUPPORT":ShopTestFixtures.start_legacy(game,42)
   elif phase=="BUY":run.phase="BUY";run.buy_offers=["iron_axe"]
   elif phase=="DAY_START":run.phase="DAY_START";run.support_offers=["discount","growth","capacity"]
   elif phase=="DAY_END":run.phase="DAY_END";run.day_summary={"cash":run.cash,"change":0,"sales":0,"buys":0,"rerolls":0,"bonuses":0,"perfect":0,"day_bonus":0,"services":0,"service_stats":ShopManagement.stats(),"ledger":run.day_ledger.duplicate(true)}
@@ -84,7 +85,7 @@ func _initialize() -> void:
   var old: Dictionary=legacy(game.data)
   var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
   expect(ShopSaveService.validate(upgraded).is_empty(),"upgrade phase "+phase)
-  expect(upgraded.schema_version==7 and upgraded.game_version=="0.9.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
+  expect(upgraded.schema_version==8 and upgraded.game_version=="0.11.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
   for key in ["cash","phase","day","customer_index","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","supports","schedule","stats"]:
    var actual=upgraded.run[key].duplicate(true) if key=="stats" else upgraded.run[key]
    if key=="stats":actual.erase("services")

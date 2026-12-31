@@ -12,6 +12,7 @@ static func buy(run: Dictionary, id: String, customer: Dictionary, replacement: 
 	after.cash -= cost
 	if not replacement.is_empty(): ShopRunState.remove_copy(after,replacement)
 	ShopRunState.add_copy(after,id)
+	ShopItemGrowth.purchase(run,after,cost,replacement)
 	result.entries = compare(run,after,customer,bool(result.final))
 	result.new_price = ShopPrices.sale(after,id,customer).total
 	if not result.final:
@@ -41,6 +42,9 @@ static func compare(before: Dictionary, after: Dictionary, customer: Dictionary,
 		if had and not has_now:
 			rows.append(entry("loss",id,"%s 마지막 1개 소멸" % item.name,-1,0))
 			if int(before.stacks.get(id,0))>0: rows.append(entry("stack_loss",id,"공유 중첩 %d 소멸" % before.stacks[id],-int(before.stacks[id]),1))
+			if id==ShopItemGrowth.LEDGER and ShopItemGrowth.remainder(before)>0: rows.append(entry("runtime_loss",id,"행상 장부 누적 매입액 %dG 소멸" % ShopItemGrowth.remainder(before),-ShopItemGrowth.remainder(before),2))
+		if had and has_now:
+			rows.append_array(ShopItemGrowth.change_rows(before,after,id,final_purchase))
 		if final_purchase: continue
 		var old_condition: Dictionary = ShopEffects.condition(before,id) if had else {}
 		var new_condition: Dictionary = ShopEffects.condition(after,id) if has_now else {}
@@ -108,13 +112,14 @@ static func summary(rows: Array, maximum: int = 2) -> Array:
 		if chosen.size()>=maximum: break
 		if not row in chosen: chosen.append(row)
 	var result: Array=[]
-	for row in chosen: result.append(("불리한 변화 · " if int(row.delta)<0 else "")+str(row.text))
+	for row in chosen: result.append(("불리한 변화 · " if int(row.delta)<0 else "")+str(row.get("compact",row.text)))
 	if rows.size()>chosen.size() and not result.is_empty(): result[-1]+=" · 외 %d개" % (rows.size()-chosen.size())
 	return result
 
 static func sale_growth(run: Dictionary, id: String, customer: Dictionary) -> Array:
 	var after: Dictionary=run.duplicate(true)
 	ShopEffects.sale_trigger(after,id,ShopPrices.sale(run,id,customer).perfect)
+	ShopItemGrowth.sale(after,id)
 	var rows: Array=[]
 	var ids: Array=after.stacks.keys();ids.sort()
 	for target in ids:

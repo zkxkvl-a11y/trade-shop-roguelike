@@ -36,6 +36,7 @@ static func buy(run: Dictionary, id: String, replacement: String = "") -> Dictio
 	var after: Dictionary=run.duplicate(true);after.cash-=cost
 	if not replacement.is_empty(): ShopRunState.remove_copy(after,replacement)
 	ShopRunState.add_copy(after,id)
+	ShopItemGrowth.purchase(run,after,cost,replacement)
 	result.quantity_after=int(after.inventory.get(id,0))
 	result.entries=compare(run,after,result.final)
 	if not run.inventory.has(id) and not result.final:

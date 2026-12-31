@@ -9,7 +9,7 @@ func expect(ok: bool,message: String) -> void:
 	if not ok: failures+=1;push_error("PATCH08: "+message)
 
 func fixture() -> ShopRunController:
-	var game=ShopRunController.new(false);game.start(77);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+	var game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,77,2);game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	var r: Dictionary=game.run()
 	r.day=2;r.management=ShopManagement.state(2);r.condition={"id":"neutral"};r.supports=[];r.stacks={};r.cash=3000;r.next_bonus=0
 	r.inventory={"training_bow":1,"fire_arrow":1,"pearl_staff":1,"pebble_charm":1}
@@ -28,8 +28,8 @@ func has_delta(rows: Array,kind: String,id: String,delta: int) -> bool:
 
 func _initialize() -> void:
 	ShopNeeds.initialize();ShopCustomerDialogue.initialize()
-	var game=ShopRunController.new(false);game.start(314)
-	expect(game.data.schema_version==7 and ShopNeeds.version(game.run())==2,"new runs use schema 7 / demand 2")
+	var game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,314,2)
+	expect(game.data.schema_version==8 and ShopNeeds.version(game.run())==2,"new runs use schema 7 / demand 2")
 	expect(ShopSaveService.validate(game.data).is_empty(),"initial support without plan valid")
 	game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	var r: Dictionary=game.run()
@@ -114,7 +114,7 @@ func _initialize() -> void:
 	var old: Dictionary=fixture().data;old.schema_version=5;old.game_version="0.7.0"
 	for field in DEMAND_FIELDS: old.run.erase(field)
 	var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-	expect(upgraded.schema_version==7 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
+	expect(upgraded.schema_version==8 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
 	var stripped: Dictionary=upgraded.run.duplicate(true)
 	for field in DEMAND_FIELDS:stripped.erase(field)
 	expect(stripped==old.run and ShopSaveService.validate(upgraded).is_empty(),"old game state preserved exactly")
@@ -140,7 +140,7 @@ func _initialize() -> void:
 	game.skip_buy(r.action_seq);game.next_day(r.action_seq)
 	expect(r.phase=="DAY_START" and r.visit_plan.is_empty() and r.visit_plan_day==0 and ShopSaveService.validate(game.data).is_empty(),"new day clears inactive plan")
 	game.abandon(r.action_seq);expect(ShopSaveService.validate(game.data).is_empty() and r.visit_plan.is_empty(),"DAY_START abandonment without fake demand")
-	game=ShopRunController.new(false);game.start(3);game.abandon(game.run().action_seq)
+	game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,3,2);game.abandon(game.run().action_seq)
 	expect(ShopSaveService.validate(game.data).is_empty() and game.run().visit_plan.is_empty(),"initial support abandonment without fake demand")
 	game=fixture();game.run().phase="SELL"
 	var file=FileAccess.open("res://build/visit-save.json",FileAccess.WRITE);file.store_string(JSON.stringify(game.data));file.close()

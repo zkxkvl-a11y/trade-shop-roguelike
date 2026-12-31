@@ -1,0 +1,138 @@
+{
+	"1-2": [
+		{
+			"offers": [
+				"fire_arrow",
+				"iron_axe",
+				"tri_crystal"
+			],
+			"rng": "-6984638053721884639"
+		},
+		{
+			"offers": [
+				"health_potion",
+				"ember_wand",
+				"mechanical_crossbow"
+			],
+			"rng": "7905875777021155775"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"branch_wand",
+				"ember_wand"
+			],
+			"rng": "-405970466466821779"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"pearl_staff",
+				"branch_wand"
+			],
+			"rng": "8725478848265797291"
+		}
+	],
+	"1-5": [
+		{
+			"offers": [
+				"twin_crossbow",
+				"training_bow",
+				"crown_blade"
+			],
+			"rng": "-6984638053721884639"
+		},
+		{
+			"offers": [
+				"moon_crystal",
+				"tri_crystal",
+				"rainbow_crystal"
+			],
+			"rng": "7905875777021155775"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"branch_wand",
+				"ember_wand"
+			],
+			"rng": "-405970466466821779"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"oracle_tome",
+				"moon_book"
+			],
+			"rng": "-2862903609954495556"
+		}
+	],
+	"2-2": [
+		{
+			"offers": [
+				"fire_arrow",
+				"iron_axe",
+				"tri_crystal"
+			],
+			"rng": "-6984638053721884639"
+		},
+		{
+			"offers": [
+				"health_potion",
+				"ember_wand",
+				"mechanical_crossbow"
+			],
+			"rng": "7905875777021155775"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"branch_wand",
+				"ember_wand"
+			],
+			"rng": "-405970466466821779"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"pearl_staff",
+				"branch_wand"
+			],
+			"rng": "8725478848265797291"
+		}
+	],
+	"2-5": [
+		{
+			"offers": [
+				"twin_crossbow",
+				"training_bow",
+				"crown_blade"
+			],
+			"rng": "-6984638053721884639"
+		},
+		{
+			"offers": [
+				"moon_crystal",
+				"tri_crystal",
+				"rainbow_crystal"
+			],
+			"rng": "7905875777021155775"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"branch_wand",
+				"ember_wand"
+			],
+			"rng": "-405970466466821779"
+		},
+		{
+			"offers": [
+				"growth_staff",
+				"oracle_tome",
+				"moon_book"
+			],
+			"rng": "-2862903609954495556"
+		}
+	]
+}

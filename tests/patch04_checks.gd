@@ -6,7 +6,7 @@ func expect(value: bool, label: String) -> void:
 	checks+=1
 	if not value: failures+=1;push_error("PATCH04 CHECK: "+label)
 func fixture() -> ShopRunController:
-	var game=ShopRunController.new(false);game.start(42);game.choose_support(game.run().support_offers[0],game.run().action_seq)
+	var game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,42);game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	ShopTestFixtures.legacy_customers(game.run())
 	var run: Dictionary=game.run();run.supports=[];run.inventory={"apprentice_sword":1};run.stacks={};run.cash=3900;run.condition={"id":"neutral"};run.next_bonus=0
 	run.sale_offers=["apprentice_sword"];run.schedule[0]="swordswoman";run.day=2;run.management=ShopManagement.state(2)
@@ -14,6 +14,7 @@ func fixture() -> ShopRunController:
 func legacy_v3(data: Dictionary) -> Dictionary:
 	var old: Dictionary=data.duplicate(true);old.schema_version=3;old.game_version="0.3.0"
 	ShopTestFixtures.strip_demand_fields(old.run)
+	old.run.day_summary.erase("build_snapshot");old.run.day_summary.erase("build_inventory")
 	old.run.erase("item_rules_version");old.run.erase("goal_item");old.run.erase("support_rules_version");old.run.erase("support_runtime");old.run.result.erase("support_snapshot");old.run.result.erase("build_snapshot")
 	for record in old.profile.records: record.erase("support_snapshot");record.erase("build_snapshot")
 	return old
@@ -23,7 +24,7 @@ func has_change(rows: Array, kind: String, delta: int) -> bool:
 	return rows.any(func(e: Dictionary): return e.kind==kind and e.delta==delta)
 func _initialize() -> void:
 	ShopCatalog.initialize()
-	expect(ShopCatalog.supports.daily.size()==14 and ShopCatalog.supports.initial.size()==6,"14 daily and unchanged six initial")
+	expect(ShopCatalog.supports.daily.size()==14 and ShopCatalog.supports.initial.size()==9,"14 daily and nine initial; v1 pool remains six")
 	var game=fixture();var run: Dictionary=game.run()
 	expect(ShopSaveService.validate(game.data).is_empty(),"new fixture valid")
 	run.supports=["stock_bundle"]
@@ -146,14 +147,14 @@ func _initialize() -> void:
 	# Save migration: preserve all pre-existing run fields in every persisted phase.
 	for phase in ["INITIAL_SUPPORT","DAY_START","SELL","BUY","DAY_END","RESULT"]:
 		game=fixture();run=game.run()
-		if phase=="INITIAL_SUPPORT":game.start(42);run=game.run()
+		if phase=="INITIAL_SUPPORT":ShopTestFixtures.start_legacy(game,42);run=game.run()
 		elif phase=="DAY_START":run.phase=phase;run.support_offers=["discount","growth","capacity"]
 		elif phase=="BUY":run.phase=phase;run.buy_offers=["wood_shield"]
 		elif phase=="DAY_END":run.phase="BUY";run.customer_index=9;game.skip_buy(run.action_seq)
 		elif phase=="RESULT":game.abandon(run.action_seq)
 		var old: Dictionary=legacy_v3(game.data)
 		var migrated: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==7 and migrated.run.support_rules_version==1,"v3 migration "+phase)
+		expect(ShopSaveService.validate(migrated).is_empty() and migrated.schema_version==8 and migrated.run.support_rules_version==1,"v3 migration "+phase)
 		for key in old.run:
 			if key=="result":continue
 			expect(migrated.run[key]==old.run[key],"v3 preserved "+phase+" "+key)

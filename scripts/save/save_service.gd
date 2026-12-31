@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":7,"game_version":"0.10.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":8,"game_version":"0.11.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5,6]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5,6,7]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -79,13 +79,15 @@ static func decode(raw: String) -> Variant:
 		parsed = migrate_v3(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==4 and _validate_v4(parsed).is_empty():
 		parsed=migrate_v4(parsed)
-	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6,7] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
+	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6,7,8] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
 		var goal=parsed.run.get("goal_item","")
 		if goal is String and not goal.is_empty() and not ShopCatalog.items.has(goal): parsed.run.goal_item=""
 	if parsed is Dictionary and parsed.get("schema_version",0)==5 and _validate_v5(parsed).is_empty():
 		parsed=migrate_v5(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==6 and _validate_v6(parsed).is_empty():
 		parsed=migrate_v6(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==7 and _validate_v7(parsed).is_empty():
+		parsed=migrate_v7(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -121,6 +123,7 @@ static func _validate_base(data: Variant, expected_schema: int = 2) -> String:
 	if data.settings.has("reduce_motion") and not data.settings.reduce_motion is bool: return "설정 값"
 	var run: Dictionary = data.run
 	if run.is_empty(): return ""
+	if expected_schema<8 and ShopItemRules.version(run)>2: return "저장 버전의 상품 규칙"
 	for key in ["id","phase","rng_state","initial_support"]:
 		if not run.get(key,null) is String: return "진행 정보 " + key
 	if run.phase not in ["INITIAL_SUPPORT","DAY_START","SELL","BUY","DAY_END","RESULT"]: return "진행 단계"
@@ -138,7 +141,7 @@ static func _validate_base(data: Variant, expected_schema: int = 2) -> String:
 	for key in ["sales","buys","rerolls","bonuses","perfect"]:
 		if not integral(run.stats.get(key,-1),0,1000000000): return "정산 수치"
 	for id in run.inventory:
-		if not ShopCatalog.items.has(id) or not integral(run.inventory[id],1,3): return "보유 상품"
+		if not ShopItemRules.eligible(run,id) or not integral(run.inventory[id],1,3): return "보유 상품"
 	for id in run.stacks:
 		if not run.inventory.has(id) or not integral(run.stacks[id],0,1000000): return "상품 중첩"
 	if ShopRunState.permanent_count(run) < 1 or ShopRunState.total(run) > ShopRunState.capacity(run): return "보유 한도"
@@ -160,7 +163,7 @@ static func _validate_base(data: Variant, expected_schema: int = 2) -> String:
 		unique = {}
 		if run[key].size() > 3: return "후보 개수"
 		for id in run[key]:
-			if not ShopCatalog.items.has(id) or unique.has(id): return "후보 중복 또는 종류"
+			if not ShopItemRules.eligible(run,id) or unique.has(id): return "후보 중복 또는 종류"
 			unique[id] = true
 			if key == "sale_offers" and run.phase == "SELL" and not run.inventory.has(id): return "판매 후보 소유권"
 	if run.phase == "SELL" and run.sale_offers.is_empty(): return "판매 후보 없음"
@@ -183,6 +186,7 @@ static func valid_result(record: Variant) -> bool:
 		if not integral(record.stats.get(key,-1),0,1000000000): return false
 	if record.has("build_snapshot") and not valid_build_snapshot(record.build_snapshot,record.inventory): return false
 	for id in record.inventory:
+		if id in ShopItemRules.NEW_ITEMS and not record.get("build_snapshot") is Dictionary: return false
 		if not ShopCatalog.items.has(id) or not integral(record.inventory[id],1,3): return false
 	return true
 
@@ -350,20 +354,34 @@ static func _validate_v5(data: Variant, schema: int = 5) -> String:
 	if not error.is_empty(): return error
 	var run: Dictionary=data.run
 	if run.is_empty(): return ""
-	if not integral(run.get("item_rules_version",0),1,2): return "상품 규칙 버전"
-	if not run.get("goal_item",null) is String or (run.goal_item!="" and not ShopCatalog.items.has(run.goal_item)): return "목표 상품"
+	if not integral(run.get("item_rules_version",0),1,3 if schema>=8 else 2): return "상품 규칙 버전"
+	if not run.get("goal_item",null) is String or (run.goal_item!="" and not ShopItemRules.eligible(run,run.goal_item)): return "목표 상품"
+	if ShopItemRules.version(run)<3:
+		if run.initial_support in ShopItemRules.NEW_INITIAL: return "기존 판 초기 지원"
+		for id in run.support_offers:
+			if id in ShopItemRules.NEW_INITIAL: return "기존 판 초기 후보"
+		for ledger in [run.ledger,run.day_ledger]:
+			for id in ledger.receipts:
+				if not ShopItemRules.eligible(run,id): return "기존 판 거래 상품"
+		if not run.last_sale.is_empty() and not ShopItemRules.eligible(run,str(run.last_sale.get("id",""))): return "기존 판 판매 기록"
 	if int(run.item_rules_version)==1 and int(run.stacks.get("pearl_staff",0))>0: return "기존 판 물결 중첩"
 	return ""
 
 static func valid_build_snapshot(value: Variant, inventory: Dictionary) -> bool:
 	if value==null: return true
-	if not value is Dictionary or not integral(value.get("item_rules_version",0),1,2): return false
+	if not value is Dictionary or not integral(value.get("item_rules_version",0),1,3): return false
 	if not value.get("active") is Array or not value.get("stacks") is Dictionary or not value.get("amplifier") is bool: return false
-	if value.active.size()>36: return false
+	if value.active.size()>ShopItemRules.pool(value).size(): return false
+	var seen: Array=[]
+	for id in inventory:
+		if not ShopItemRules.eligible(value,id) or not integral(inventory[id],1,3): return false
 	for id in value.active:
-		if not inventory.has(id): return false
+		if not inventory.has(id) or id in seen: return false
+		seen.append(id)
 	for id in value.stacks:
-		if not inventory.has(id) or not integral(value.stacks[id],0,1000000): return false
+		if not inventory.has(id) or not integral(value.stacks[id],0,ShopItemGrowth.cap(id)): return false
+	if ShopItemRules.version(value)>=3:
+		return valid_item_runtime(value.get("item_runtime"),inventory,value.stacks,3)
 	return true
 
 static func migrate_v5(old: Dictionary) -> Dictionary:
@@ -385,10 +403,38 @@ static func migrate_v6(old: Dictionary) -> Dictionary:
 	if not data.run.is_empty() and not data.run.last_sale.is_empty(): data.run.last_sale.effect_trace=null
 	return data
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v6(data,7)
+static func _validate_v7(data: Variant, schema: int = 7) -> String:
+	var error: String=_validate_v6(data,schema)
 	if not error.is_empty() or data.run.is_empty(): return error
 	if not data.run.last_sale.is_empty():
 		if not data.run.last_sale.has("effect_trace"): return "거래 효과 기록 누락" # Required even for legacy null.
 		if not ShopEffectEvidence.valid(data.run.last_sale.effect_trace,data.run): return "거래 효과 기록"
+	return ""
+
+
+static func migrate_v7(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=8;data.game_version="0.11.0"
+	if not data.run.is_empty(): data.run.item_runtime={}
+	return data
+
+static func valid_item_runtime(value: Variant, inventory: Dictionary, stacks: Dictionary, item_version: int) -> bool:
+	if not value is Dictionary: return false
+	if item_version<3: return value.is_empty()
+	for key in value:
+		if key!=ShopItemGrowth.LEDGER or not inventory.has(key): return false
+		if not value[key] is Dictionary or value[key].size()!=1 or not integral(value[key].get("remainder",-1),0,299): return false
+		if int(stacks.get(key,0))>=ShopItemGrowth.cap(key) and int(value[key].remainder)!=0: return false
+	return not inventory.has(ShopItemGrowth.LEDGER) or value.has(ShopItemGrowth.LEDGER)
+
+static func validate(data: Variant) -> String:
+	var error: String=_validate_v7(data,8)
+	if not error.is_empty() or data.run.is_empty(): return error
+	var run: Dictionary=data.run
+	for id in run.stacks:
+		if not integral(run.stacks[id],0,ShopItemGrowth.cap(id)): return "상품 성장 상한"
+	if not valid_item_runtime(run.get("item_runtime"),run.inventory,run.stacks,ShopItemRules.version(run)): return "상품 누적 매입액"
+	if run.day_summary.has("build_snapshot"):
+		var inventory=run.day_summary.get("build_inventory",run.inventory)
+		if not inventory is Dictionary or not valid_build_snapshot(run.day_summary.build_snapshot,inventory): return "일일 조합 기록"
 	return ""
