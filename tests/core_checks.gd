@@ -15,14 +15,14 @@ func fixture() -> ShopRunController:
 
 func _initialize() -> void:
 	ShopCatalog.initialize()
-	expect(ShopCatalog.items.size()==36,"36 items")
+	expect(ShopCatalog.items.size()==39,"39 items; legacy pool separately covered")
 	var rarity: Array = [0,0,0]
 	var counts: Dictionary={"melee":0,"magic":0,"ranged":0,"life":0,"gem":0}
 	for item in ShopCatalog.items.values():
 		rarity[int(item.rarity)] += 1; counts[item.family] += 1
 		expect(not item.description.is_empty() and int(item.buy)>0 and int(item.sell)>0,"complete item " + item.id)
-	expect(rarity==[20,12,4],"rarity totals")
-	expect(counts=={"melee":8,"magic":8,"ranged":8,"life":6,"gem":6},"family totals")
+	expect(rarity==[20,15,4],"rarity totals")
+	expect(counts=={"melee":9,"magic":9,"ranged":9,"life":6,"gem":6},"family totals")
 	for customer in ShopCatalog.customers.values(): expect(customer.like!=customer.dislike,"no conflicting preferences")
 	var game=fixture()
 	var run: Dictionary=game.run()

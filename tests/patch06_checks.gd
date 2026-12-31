@@ -12,7 +12,7 @@ func fixture() -> ShopRunController:
 	return game
 func _initialize() -> void:
 	var game=fixture();var run: Dictionary=game.run()
-	expect(run.item_rules_version==2 and game.data.schema_version==7,"new run versions")
+	expect(run.item_rules_version==3 and game.data.schema_version==8,"new run versions")
 	run.inventory={"training_bow":1,"fire_arrow":1,"twin_crossbow":1,"green_bow":1};run.sale_offers=["training_bow","fire_arrow","twin_crossbow"]
 	var frozen: String=JSON.stringify(game.data)
 	expect(ShopPrices.sale(run,"training_bow",NEUTRAL).total==372,"180 + 160 + 32 = 372")
@@ -71,7 +71,7 @@ func _initialize() -> void:
 		expect(ShopSaveService.validate(migrated).is_empty() and migrated.run.item_rules_version==1 and migrated.run.support_rules_version==supports,"v4 migration independent policies")
 		for key in ["cash","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","support_runtime"]: expect(migrated.run[key]==v4.run[key],"migration keeps "+key)
 	game=fixture();run=game.run();frozen=JSON.stringify(game.data)
-	for version in [0,3,1.5]:
+	for version in [0,4,1.5]:
 		var bad: Dictionary=game.data.duplicate(true);bad.run.item_rules_version=version
 		expect(not game.import_backup(JSON.stringify(bad)).is_empty() and JSON.stringify(game.data)==frozen,"invalid version rejected")
 	var bad: Dictionary=game.data.duplicate(true);bad.run.goal_item="removed_item"

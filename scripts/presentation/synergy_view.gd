@@ -24,7 +24,12 @@ static func open(v: Control, focus: bool = false) -> void:
 		var card: VBoxContainer=v._panel(body)
 		card.add_child(v._label(build.name,30,v.GOLD));card.add_child(v._wrap(build.hint,26,v.MUTED))
 		card.add_child(v._wrap("대표 상품과 실제 조건 · 추가 세트 보너스 없음",26,v.MUTED))
-		for id in build.items:
+		var item_ids: Array=build.items.filter(func(id: String): return ShopItemRules.eligible(run,id))
+		item_ids.sort_custom(func(a: String,b: String):
+			var pa: int=2 if run.get("goal_item","")==a else 1 if run.inventory.has(a) else 0
+			var pb: int=2 if run.get("goal_item","")==b else 1 if run.inventory.has(b) else 0
+			return pa>pb if pa!=pb else build.items.find(a)<build.items.find(b))
+		for id in item_ids:
 			var item: Dictionary=ShopCatalog.item(id)
 			var g: Dictionary=ShopBuildGoals.inspect(run,id)
 			var text: String=item.name+" · "+g.state+"\n"+str(g.lines[0])
@@ -47,8 +52,9 @@ static func related(v: Control, body: VBoxContainer, id: String, back: Callable)
 		var ids: Array=ShopSynergies.related(run,id,incoming)
 		if ids.is_empty(): body.add_child(v._wrap("현재 연결된 보유품 없음",26,v.MUTED))
 		for other in ids:
-			var b: Button=v._button("%s ×%d · 관련 효과" % [ShopCatalog.item(other).name,run.inventory[other]],func(): item_detail(v,other,back),false,76)
+			var b: Button=v._button("%s ×%d · %s" % [ShopCatalog.item(other).name,run.inventory[other],"소모품 판매 후 성장" if (id=="salvage_crossbow" and ShopCatalog.item(other).consumable) or (other=="salvage_crossbow" and ShopCatalog.item(id).consumable) else "관련 효과"],func(): item_detail(v,other,back),false,76)
 			b.name="Related_"+("in_" if incoming else "out_")+other;b.add_theme_font_size_override("font_size",26);body.add_child(b)
+	if not ShopItemRules.eligible(run,id): return
 	var target: Button=v._button("목표 해제" if run.get("goal_item","")==id else "이 상품 목표 고정",func():
 		v.game.pin_goal("" if run.get("goal_item","")==id else id);v._render();item_detail(v,id,back)
 	,true,76)
@@ -113,6 +119,8 @@ static func summary(v: Control, parent: Node) -> void:
 		for c in active: parent.add_child(v._wrap(c.text,26,v.GREEN))
 	var stacks: Array=run.stacks.keys();stacks.sort_custom(func(a: String,b: String): return int(run.stacks[a])>int(run.stacks[b]))
 	if not stacks.is_empty(): parent.add_child(v._wrap("성장 기록 · %s %d중첩" % [ShopCatalog.item(stacks[0]).name,run.stacks[stacks[0]]],26,v.GREEN))
+	for id in ShopItemRules.NEW_ITEMS:
+		if run.inventory.has(id): parent.add_child(v._wrap("거래 성장 · %s %d/%d중첩" % [ShopCatalog.item(id).name,int(run.stacks.get(id,0)),ShopItemGrowth.cap(id)],26,v.GREEN))
 
 static func record(v: Control, parent: Node, snapshot: Variant) -> void:
 	if snapshot==null:
@@ -120,4 +128,8 @@ static func record(v: Control, parent: Node, snapshot: Variant) -> void:
 	for id in snapshot.active: parent.add_child(v._wrap("최종 활성 · "+ShopCatalog.item(id).name,26,v.GREEN))
 	if snapshot.amplifier: parent.add_child(v._wrap("궁시 연결 · 화살 가산 +20%",26,v.GREEN))
 	var ids: Array=snapshot.stacks.keys();ids.sort_custom(func(a: String,b: String): return int(snapshot.stacks[a])>int(snapshot.stacks[b]))
-	for id in ids.slice(0,3): parent.add_child(v._wrap("%s · %d중첩" % [ShopCatalog.item(id).name,snapshot.stacks[id]],26,v.MUTED))
+	var shown: Array=ids.slice(0,3)
+	for id in ids:
+		if id in ShopItemRules.NEW_ITEMS and not id in shown: shown.append(id)
+	for id in shown: parent.add_child(v._wrap("%s · %d중첩" % [ShopCatalog.item(id).name,snapshot.stacks[id]],26,v.MUTED))
+	if snapshot.get("item_runtime",{}).has(ShopItemGrowth.LEDGER): parent.add_child(v._wrap("장부 최종 누적액 · %d/300G" % ShopItemGrowth.remainder(snapshot),26,v.MUTED))

@@ -3,7 +3,7 @@ extends RefCounted
 
 # Display evidence, never a second price calculator. Amounts come from the quote
 # or committed before/after ownership changes; no customer verdict is exposed.
-const KINDS=["base","add","amplifier","mult","accumulated","reserved_base","support","reserved_cash","perfect_item","perfect_support","growth","next_base","next_cash","loss","stack_loss","condition","support_condition","safe_cash","day_cash","discount","addend","progress","new"]
+const KINDS=["runtime_loss","trade_growth","spend_progress","base","add","amplifier","mult","accumulated","reserved_base","support","reserved_cash","perfect_item","perfect_support","growth","next_base","next_cash","loss","stack_loss","condition","support_condition","safe_cash","day_cash","discount","addend","progress","new"]
 const UNITS=["base","cash","ratio","count","state"]
 
 static func row(kind: String, target: String, text: String, amount: int, sources: Array = [], unit: String = "base", stage: String = "sale", support: String = "", old: int = 0, next: int = 0) -> Dictionary:
@@ -43,7 +43,7 @@ static func changes(before: Dictionary, after: Dictionary, source: String, final
 	for change in ShopBuildImpact.compare(before,after,final_purchase):
 		var target: String=str(change.id)
 		var ids: Array=[]
-		if ShopCatalog.items.has(target) and ShopCatalog.items.has(source) and (target==source or ShopSynergies.influences(after,source,target)): ids.append(source)
+		if ShopCatalog.items.has(target) and ShopCatalog.items.has(source) and (target==source or ShopSynergies.influences(after,source,target) or (target==ShopItemGrowth.LEDGER and change.kind in ["trade_growth","spend_progress"])): ids.append(source)
 		# Family-wide discounts and cash thresholds are grouped facts, not item attribution.
 		if not ShopCatalog.items.has(target): target=""
 		result.append(row(change.kind,target,change.text,int(change.delta),ids,"state","after"))
@@ -74,14 +74,14 @@ static func highlights(rows: Array, maximum: int = 2) -> Array:
 
 static func priority(r: Dictionary) -> int:
 	if r.kind in ["amplifier","mult","condition","support_condition"]: return 0
-	if r.kind in ["add","addend","growth","accumulated"]: return 1
+	if r.kind in ["add","addend","growth","trade_growth","accumulated"]: return 1
 	return 2
 
 static func valid(trace: Variant, run: Dictionary) -> bool:
 	if trace==null: return true
 	if not trace is Dictionary or trace.get("version")!=1: return false
 	var last: Dictionary=run.last_sale
-	if trace.get("item","")!=last.get("id","") or not ShopCatalog.items.has(trace.get("item","")): return false
+	if trace.get("item","")!=last.get("id","") or not ShopItemRules.eligible(run,trace.get("item","")): return false
 	if not ShopSaveService.integral(trace.get("total",-1),1,1000000000) or trace.total!=last.get("total",-1): return false
 	if not ShopSaveService.integral(trace.get("day",0),1,int(run.day)) or not ShopSaveService.integral(trace.get("index",-1),0,9): return false
 	if not ShopSaveService.integral(trace.get("seq",0),1,int(run.action_seq)): return false
@@ -93,13 +93,13 @@ static func valid(trace: Variant, run: Dictionary) -> bool:
 		if not r is Dictionary: return false
 		if r.get("kind","") not in KINDS or r.get("unit","") not in UNITS or r.get("stage","") not in ["sale","after"]: return false
 		if not r.get("text") is String or r.text.is_empty() or r.text.length()>240: return false
-		if not r.get("target") is String or (r.target!="" and not ShopCatalog.items.has(r.target)): return false
+		if not r.get("target") is String or (r.target!="" and not ShopItemRules.eligible(run,r.target)): return false
 		if not r.get("support") is String or (r.support!="" and ShopCatalog.support(r.support).is_empty()): return false
 		for key in ["amount","before","after"]:
 			if not ShopSaveService.integral(r.get(key,null),-1000000000 if key=="amount" and r.stage=="after" else 0,1000000000): return false
-		if not r.get("sources") is Array or r.sources.size()>36: return false
+		if not r.get("sources") is Array or r.sources.size()>ShopItemRules.pool(run).size(): return false
 		var seen: Array=[]
 		for source in r.sources:
-			if not ShopCatalog.items.has(source) or source in seen: return false
+			if not ShopItemRules.eligible(run,source) or source in seen: return false
 			seen.append(source)
 	return true

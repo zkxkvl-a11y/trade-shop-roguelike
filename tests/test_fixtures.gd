@@ -9,3 +9,12 @@ static func legacy_customers(run: Dictionary) -> void:
 
 static func strip_demand_fields(run: Dictionary) -> void:
 	for key in ["demand_rules_version","demand_rng_state","visit_plan_day","visit_plan","last_variant_by_customer"]: run.erase(key)
+
+# Historical migration/control cases must actually use the old item pool. The
+# PATCH11 suite tests the new initial draft and v3 transactions independently.
+static func start_legacy(game: ShopRunController, seed_value: int, item_version: int = 1) -> void:
+	game.data.run=ShopRunState.new_run(seed_value)
+	game.run().item_rules_version=item_version
+	game._random_restore()
+	game.run().support_offers=ShopItemRules.initial_offers(game.run(),game.rng)
+	game._commit()

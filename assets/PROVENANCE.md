@@ -9,3 +9,5 @@
 
 - PATCH 05 `audio/stamp.wav`, `package.wav`, `bell.wav`, `combo.wav`, `big.wav`, `final.wav`: original synthesized 22.05kHz mono PCM UI tones. Reproducible source: `scripts/generate_presentation_audio.py`; no samples from other games. Existing sounds retained.
 - PATCH 05 closed/open package, coin bundle and trade seal: original Godot vector drawings in `scripts/presentation/transaction_stage.gd`, composited with the unchanged source atlases. No raster assets were edited.
+
+- PATCH 11 `art/trade_growth.png`: original three-item horizontal atlas generated for this project on 2026-12-31, 2172×724 RGBA, 724×724 cells. Regulars sword, salvage crossbow and merchant ledger map to indices 36–38. The original atlas was supplied only as an artwork style reference. The generated PNG is retained unchanged; Godot AtlasTexture selects the three cells. No new music or audio.

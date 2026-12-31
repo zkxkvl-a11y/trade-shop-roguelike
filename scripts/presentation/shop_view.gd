@@ -389,7 +389,7 @@ func _result_screen() -> void:
 	var home=_button("홈으로",func(): on_home=true; _render()); home.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(home)
 
 func _collection() -> void:
-	var body = _popup("상품 도감 %d/36" % game.data.profile.discovered.size())
+	var body = _popup("상품 도감 %d/%d" % [game.data.profile.discovered.size(),ShopCatalog.items.size()])
 	body.add_child(_wrap("매입 후보에 등장하거나 보유하면 발견돼요.\n발견 여부로 매입 후보를 잠그지 않아요.",26,MUTED))
 	for id in ShopCatalog.items:
 		var item: Dictionary = ShopCatalog.item(id)

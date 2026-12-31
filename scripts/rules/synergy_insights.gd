@@ -2,9 +2,9 @@ class_name ShopSynergies
 extends RefCounted
 
 const BUILDS = [
-	{"name":"무기점","items":["knight_sword","guild_sword","crown_blade"],"hint":"방패와 근접 종류 · 할인과 미래 판매력"},
-	{"name":"궁시점","items":["training_bow","twin_crossbow","thunder_bow"],"hint":"화살을 팔까, 활을 위해 남길까?"},
-	{"name":"마법 연구점","items":["growth_staff","branch_wand","cosmic_staff"],"hint":"일찍 확보하고 남은 손님 동안 성장"},
+	{"name":"무기점","items":["knight_sword","guild_sword","crown_blade","regulars_sword"],"hint":"방패와 근접 종류 · 할인과 미래 판매력"},
+	{"name":"궁시점","items":["training_bow","twin_crossbow","thunder_bow","salvage_crossbow"],"hint":"화살을 팔까, 활을 위해 남길까?"},
+	{"name":"마법 연구점","items":["growth_staff","branch_wand","cosmic_staff","merchant_ledger"],"hint":"일찍 확보하고 남은 손님 동안 성장"},
 	{"name":"보석 마법점","items":["tri_crystal","pearl_staff","moon_crystal"],"hint":"보석과 마법이 서로 강화하는 진열"},
 	{"name":"생활 상회","items":["honey_bottle","violet_elixir","gold_potion"],"hint":"다음 판매 예약과 마감 수익"},
 	{"name":"만물상","items":["rainbow_crystal","amber"],"hint":"5계열·여러 종류와 주력 중복 사이의 선택"}
@@ -12,7 +12,7 @@ const BUILDS = [
 
 static func lines(run: Dictionary, id: String) -> Array:
 	var e: Dictionary=ShopItemRules.effects(run,id)
-	var result: Array=[]
+	var result: Array=ShopItemGrowth.lines(run,id)
 	var c: Dictionary=ShopEffects.condition(run,id)
 	if not c.is_empty(): result.append("%s %d/%d · ×%s %s" % [ShopInsights.metric_name(c.rule),c.count,c.required,ShopPrices.ratio_text(c.percent),"활성" if c.active else "대기"])
 	if e.has("add"):
@@ -40,6 +40,7 @@ static func matches(rule: Dictionary, source: String, target: String) -> bool:
 
 static func influences(run: Dictionary, source: String, target: String) -> bool:
 	if source==target: return false
+	if target=="salvage_crossbow" and ShopItemRules.version(run)>=3 and ShopCatalog.item(source).consumable: return true
 	var e: Dictionary=ShopItemRules.effects(run,target)
 	for key in ["add","mult","growth"]:
 		if e.has(key) and matches(e[key],source,target): return true
@@ -50,7 +51,7 @@ static func influences(run: Dictionary, source: String, target: String) -> bool:
 
 static func related(run: Dictionary, id: String, incoming: bool, owned_only: bool = true) -> Array:
 	var result: Array=[]
-	var ids: Array=run.inventory.keys() if owned_only else ShopCatalog.items.keys();ids.sort()
+	var ids: Array=run.inventory.keys() if owned_only else ShopItemRules.pool(run);ids.sort()
 	for other in ids:
 		if influences(run,other if incoming else id,id if incoming else other): result.append(other)
 	return result
@@ -78,4 +79,4 @@ static func snapshot(run: Dictionary) -> Dictionary:
 	var active: Array=[]
 	for c in ShopInsights.conditions(run):
 		if c.active: active.append(c.id)
-	return {"item_rules_version":ShopItemRules.version(run),"active":active,"amplifier":ShopItemRules.amplifier(run),"stacks":run.stacks.duplicate(true)}
+	return {"item_rules_version":ShopItemRules.version(run),"active":active,"amplifier":ShopItemRules.amplifier(run),"stacks":run.stacks.duplicate(true),"item_runtime":run.get("item_runtime",{}).duplicate(true)}

@@ -7,7 +7,7 @@ static func inspect(run: Dictionary, id: String) -> Dictionary:
 	var owned: bool=run.inventory.has(id)
 	var effect: Dictionary=ShopItemRules.effects(run,id)
 	var condition: Dictionary=ShopEffects.condition(run,id)
-	var lines: Array=[]
+	var lines: Array=ShopItemGrowth.lines(run,id)
 	var pending: bool=not condition.is_empty() and not condition.active
 	if not condition.is_empty():
 		lines.append("%s %d/%d · %s" % [ShopInsights.metric_name(condition.rule),condition.count,condition.required,"가동" if owned and condition.active else "조건 모으기"])
@@ -38,6 +38,7 @@ static func inspect(run: Dictionary, id: String) -> Dictionary:
 	if ShopSupportRules.copy_growth(run,id)>0: lines.append("필사 장부 · 요청 일치 뒤 +%d중첩" % ShopSupportRules.copy_growth(run,id))
 	if lines.is_empty(): lines.append(ShopItemRules.description(run,id).split("\n")[0])
 	var state: String="먼저 확보" if not owned else "조건 모으기" if pending else "조합 가동 · 계속 강화"
+	if owned and id in ShopItemRules.NEW_ITEMS and int(run.stacks.get(id,0))>=ShopItemGrowth.cap(id): state="최대 성장"
 	var text: String=ShopCatalog.item(id).name+" · "+(lines[0] if owned else "먼저 상품 확보")
 	return {"id":id,"owned":owned,"done":owned and not pending,"state":state,"text":text,"lines":lines}
 
@@ -78,10 +79,13 @@ static func candidate(run: Dictionary, id: String, replacement: String = "") -> 
 	after.cash-=ShopPrices.buy(run,id)
 	if not replacement.is_empty(): ShopRunState.remove_copy(after,replacement)
 	ShopRunState.add_copy(after,id)
+	if target=="salvage_crossbow" and after.inventory.has(target) and ShopCatalog.item(id).consumable:
+		return "소모품을 판매하면 회수 쇠뇌 +1 · 매입 즉시 성장 없음"
 	return progress(run,after,target)
 
 static func availability(run: Dictionary, id: String) -> String:
 	var item: Dictionary=ShopCatalog.item(id)
+	if not ShopItemRules.eligible(run,id): return "이 판은 기존 상품 풀 · 새 게임에서 등장"
 	if int(run.inventory.get(id,0))>=3: return "보유 상한 · 구매 풀 제외"
 	if run.condition.id=="shortage" and run.condition.get("family","")==item.family: return "오늘 품귀 · 구매 풀 제외"
 	if int(ShopCatalog.balance.rarity_weights[int(run.day)-1][int(item.rarity)])==0: return "오늘 등급 제한 · 구매 풀 제외"

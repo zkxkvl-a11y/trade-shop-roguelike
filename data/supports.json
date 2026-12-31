@@ -62,6 +62,39 @@
       "items": [],
       "cash": 800,
       "icon": 35
+    },
+    {
+      "id": "start_regulars",
+      "name": "단골 대장간",
+      "description": "단골의 검 + 나무방패\n검을 팔수록 다음 판매가 성장",
+      "items": [
+        "regulars_sword",
+        "wood_shield"
+      ],
+      "cash": 0,
+      "icon": 36
+    },
+    {
+      "id": "start_salvage",
+      "name": "회수 보급점",
+      "description": "회수 쇠뇌 + 강철화살\n소모품을 팔아 쇠뇌를 키워요",
+      "items": [
+        "salvage_crossbow",
+        "iron_bolt"
+      ],
+      "cash": 0,
+      "icon": 37
+    },
+    {
+      "id": "start_merchant",
+      "name": "행상인의 계산대",
+      "description": "행상 장부 + 포근붕대\n실제 매입액을 모아 장부 성장",
+      "items": [
+        "merchant_ledger",
+        "linen_bandage"
+      ],
+      "cash": 0,
+      "icon": 38
     }
   ],
   "daily": [

@@ -14,7 +14,7 @@ static func new_run(seed_value: int) -> Dictionary:
 		"stacks":{}, "supports":[], "initial_support":"", "support_offers":[],
 		"condition":{"id":"neutral"}, "schedule":[], "sale_offers":[], "buy_offers":[],
 		"sale_rerolls":1, "buy_rerolls":1, "rng_state":str(rng.state), "action_seq":0,
-		"item_rules_version":2, "goal_item":"",
+		"item_rules_version":3, "goal_item":"", "item_runtime":{},
 		"demand_rules_version":2, "demand_rng_state":str(rng.state), "visit_plan_day":0, "visit_plan":[], "last_variant_by_customer":{},
 		"support_rules_version":2, "support_runtime":ShopSupportRules.runtime(),
 		"next_bonus":0, "stats":{"sales":0,"buys":0,"rerolls":0,"bonuses":0,"perfect":0,"services":0},
@@ -46,6 +46,9 @@ static func remove_copy(run: Dictionary, id: String) -> void:
 	if int(run.inventory[id]) <= 0:
 		run.inventory.erase(id)
 		run.stacks.erase(id)
+		run.get("item_runtime",{}).erase(id)
 
 static func add_copy(run: Dictionary, id: String) -> void:
 	run.inventory[id] = int(run.inventory.get(id, 0)) + 1
+	if id=="merchant_ledger" and not run.get("item_runtime",{}).has(id):
+		run.item_runtime[id]={"remainder":0}
