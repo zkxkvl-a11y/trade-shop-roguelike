@@ -42,6 +42,10 @@ func run_checks() -> void:
 			expect(scene.modal_scroll.scroll_vertical>0,"detail lower content reachable")
 			scene._close_modal();await settle()
 			ShopSynergyView.open(scene,true);await settle()
+			var summary_box: VBoxContainer=VBoxContainer.new()
+			ShopSynergyView.summary(scene,summary_box)
+			expect(text(summary_box).contains("거래 성장"),"new stack included even when old growth is larger")
+			summary_box.free()
 			var goal: String=scene.game.run().goal_item
 			expect(scene.modal.find_child("Build_"+goal,true,false)!=null,"goal exists in six-build view")
 			scene._close_modal();await settle()

@@ -164,6 +164,30 @@ func _initialize() -> void:
 			"stack_cap":bad.run.stacks.regulars_sword=13
 		expect(not ShopSaveService.validate(bad).is_empty(),"reject malformed runtime "+kind)
 	ShopRunState.remove_copy(r,"merchant_ledger");expect(r.item_runtime=={} and not r.stacks.has("merchant_ledger"),"last ledger clears runtime")
+	# Remaining approved boundaries, independently constructed rather than replayed.
+	for pair in [[0,1],[11,12],[12,12]]:
+		g=fixture({"regulars_sword":2,"apprentice_sword":1});r=g.run();r.stacks.regulars_sword=pair[0];r.sale_offers=["regulars_sword"];r.supports=["stock_bundle"]
+		var quote: Dictionary=ShopPrices.sale(r,"regulars_sword",g.customer());var before_cash: int=r.cash
+		g.sell("regulars_sword",r.action_seq)
+		expect(r.stacks.regulars_sword==pair[1] and r.cash==before_cash+quote.total and quote.support_cash==160,"sword boundaries plus one bundle award "+str(pair))
+	g=fixture({"salvage_crossbow":3,"violet_elixir":1});r=g.run();r.schedule[0]="herbalist";r.sale_offers=["violet_elixir"]
+	expect(ShopPrices.sale(r,"violet_elixir",g.customer()).perfect,"matching consumable case")
+	g.sell("violet_elixir",r.action_seq);expect(r.stacks.salvage_crossbow==1,"matching consumable grows once")
+	g=fixture({"salvage_crossbow":1,"health_potion":1});r=g.run();r.stacks.salvage_crossbow=3;r.sale_offers=["health_potion"]
+	g.sell("health_potion",r.action_seq);expect(r.stacks.salvage_crossbow==3,"permanent potion not consumable growth")
+	g=fixture({"merchant_ledger":1,"apprentice_sword":1},"BUY");r=g.run();r.item_runtime.merchant_ledger.remainder=290
+	after=r.duplicate(true);ShopItemGrowth.purchase(r,after,20)
+	expect(ShopCatalog.balance.buy_floor==20 and after.stacks.merchant_ledger==1 and ShopItemGrowth.remainder(after)==10,"20G floor spend boundary")
+	# The price floor itself is defensive: legal 3-copy discounts do not currently
+	# reach it. Excess-discount raw input tests only the calculator, never a save.
+	var price_input: Dictionary=r.duplicate(true);price_input.inventory.linen_bandage=30
+	expect(ShopPrices.buy(price_input,"health_potion")==20,"price floor remains 20 under excess discount")
+	g=fixture({"merchant_ledger":1,"apprentice_sword":1},"BUY");r=g.run();r.day=2;r.management=ShopManagement.state(2);r.item_runtime.merchant_ledger.remainder=250
+	g.place_order("magic",r.action_seq);var ordered_id: String=r.buy_offers[0];cost=ShopPrices.buy(r,ordered_id)
+	g.buy(ordered_id,r.action_seq);expect(int(r.stacks.get("merchant_ledger",0))==(250+cost)/300 and ShopItemGrowth.remainder(r)==(250+cost)%300,"ordered goods count, order fee excluded")
+	g=fixture({"merchant_ledger":1,"apprentice_sword":1},"BUY");r=g.run();r.day=2;r.management=ShopManagement.state(2);r.stacks.merchant_ledger=5;r.item_runtime.merchant_ledger.remainder=250
+	g.clear_stock("merchant_ledger",r.action_seq);r.buy_offers=["merchant_ledger"];g.buy("merchant_ledger",r.action_seq)
+	expect(int(r.stacks.get("merchant_ledger",0))==0 and ShopItemGrowth.remainder(r)==0,"reacquisition starts from zero and excludes acquisition cost")
 	# Browser/native UI fixtures are isolated cases, not successive play.
 	g=fixture({"regulars_sword":1,"wood_shield":1,"apprentice_sword":1});g.run().stacks.regulars_sword=4;g.run().sale_offers=["regulars_sword","wood_shield","apprentice_sword"];g.run().goal_item="regulars_sword";write_fixture("patch11-sword-save.json",g.data)
 	g=fixture({"salvage_crossbow":1,"fire_arrow":1,"training_bow":1});g.run().stacks.salvage_crossbow=3;g.run().sale_offers=["fire_arrow","salvage_crossbow","training_bow"];g.run().goal_item="salvage_crossbow";write_fixture("patch11-salvage-save.json",g.data)

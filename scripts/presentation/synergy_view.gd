@@ -119,6 +119,8 @@ static func summary(v: Control, parent: Node) -> void:
 		for c in active: parent.add_child(v._wrap(c.text,26,v.GREEN))
 	var stacks: Array=run.stacks.keys();stacks.sort_custom(func(a: String,b: String): return int(run.stacks[a])>int(run.stacks[b]))
 	if not stacks.is_empty(): parent.add_child(v._wrap("성장 기록 · %s %d중첩" % [ShopCatalog.item(stacks[0]).name,run.stacks[stacks[0]]],26,v.GREEN))
+	for id in ShopItemRules.NEW_ITEMS:
+		if run.inventory.has(id): parent.add_child(v._wrap("거래 성장 · %s %d/%d중첩" % [ShopCatalog.item(id).name,int(run.stacks.get(id,0)),ShopItemGrowth.cap(id)],26,v.GREEN))
 
 static func record(v: Control, parent: Node, snapshot: Variant) -> void:
 	if snapshot==null:
@@ -126,4 +128,8 @@ static func record(v: Control, parent: Node, snapshot: Variant) -> void:
 	for id in snapshot.active: parent.add_child(v._wrap("최종 활성 · "+ShopCatalog.item(id).name,26,v.GREEN))
 	if snapshot.amplifier: parent.add_child(v._wrap("궁시 연결 · 화살 가산 +20%",26,v.GREEN))
 	var ids: Array=snapshot.stacks.keys();ids.sort_custom(func(a: String,b: String): return int(snapshot.stacks[a])>int(snapshot.stacks[b]))
-	for id in ids.slice(0,3): parent.add_child(v._wrap("%s · %d중첩" % [ShopCatalog.item(id).name,snapshot.stacks[id]],26,v.MUTED))
+	var shown: Array=ids.slice(0,3)
+	for id in ids:
+		if id in ShopItemRules.NEW_ITEMS and not id in shown: shown.append(id)
+	for id in shown: parent.add_child(v._wrap("%s · %d중첩" % [ShopCatalog.item(id).name,snapshot.stacks[id]],26,v.MUTED))
+	if snapshot.get("item_runtime",{}).has(ShopItemGrowth.LEDGER): parent.add_child(v._wrap("장부 최종 누적액 · %d/300G" % ShopItemGrowth.remainder(snapshot),26,v.MUTED))
