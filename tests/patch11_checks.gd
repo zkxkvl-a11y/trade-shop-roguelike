@@ -28,7 +28,7 @@ func _initialize() -> void:
 			expect(ShopItemRules.pool(r).size()==36,"old exact 36 pool")
 	var g=ShopRunController.new(false);g.start(117)
 	var r: Dictionary=g.run();var frozen: Dictionary=g.data.duplicate(true)
-	expect(r.item_rules_version==3 and g.data.schema_version==8 and r.support_rules_version==2 and r.demand_rules_version==2,"independent new rule versions")
+	expect(r.item_rules_version==3 and g.data.schema_version==9 and r.support_rules_version==2 and r.demand_rules_version==2,"independent new rule versions")
 	expect(r.support_offers[0] not in ShopItemRules.NEW_INITIAL and r.support_offers[1] in ShopItemRules.NEW_INITIAL and r.support_offers.size()==3 and r.support_offers[0]!=r.support_offers[2] and r.support_offers[1]!=r.support_offers[2],"one legacy one new one remaining initial draft")
 	var a=RandomNumberGenerator.new();a.seed=117
 	var old_ids: Array=[]

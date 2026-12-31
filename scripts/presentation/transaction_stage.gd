@@ -110,7 +110,7 @@ func amount_text() -> String:
 	var v: Dictionary=event.value
 	match v.action:
 		"sale": return "+%sG" % money(v.details.quote.total)
-		"buy","reroll","order","clear": return "−%sG" % money(v.details.cost)
+		"buy","reroll","order","clear","display","contract": return "−%sG" % money(v.details.cost)
 		"support":
 			var diff: int=int(v.transaction.cash)-int(v.before.cash)
 			return "+%sG · 영업 시작" % money(diff) if diff>0 else "지원 장착 완료"
@@ -183,9 +183,16 @@ class StageCanvas extends Control:
 				draw_arc(inventory,42,0,TAU,32,glow,4,true)
 				var first: Dictionary=v.combos[0]
 				for i in range(mini(3,first.items.size())): item(first.items[i],center+Vector2((i-1)*70,0),52,glow.a)
+		elif v.action=="display":
+			item(v.details.item,inventory.lerp(center,smoothstep(0,0.65,p)),80,fade)
+			stamp(center+Vector2(58,0),fade)
+		elif v.action=="contract":
+			stamp(center,fade)
 		elif v.action=="clear":
 			item(v.details.item,origin+Vector2(0,p*90),80*(1-p*.4),1-p)
 			stamp(center,fade)
+		if v.action=="sale" and not v.transaction.last_sale.get("business_event",{}).is_empty() and p>=0.28:
+			stamp(Vector2(size.x*.8,size.y*.3),fade)
 		if not v.trade_growth.is_empty() and p>=0.28 and p<0.68:
 			var growth_fade: float=sin(clampf((p-0.28)/0.40,0,1)*PI)
 			var source: Vector2=center if v.action=="buy" else customer

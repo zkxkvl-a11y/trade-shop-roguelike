@@ -29,7 +29,7 @@ func has_delta(rows: Array,kind: String,id: String,delta: int) -> bool:
 func _initialize() -> void:
 	ShopNeeds.initialize();ShopCustomerDialogue.initialize()
 	var game=ShopRunController.new(false);ShopTestFixtures.start_legacy(game,314,2)
-	expect(game.data.schema_version==8 and ShopNeeds.version(game.run())==2,"new runs use schema 7 / demand 2")
+	expect(game.data.schema_version==9 and ShopNeeds.version(game.run())==2,"new runs use schema 7 / demand 2")
 	expect(ShopSaveService.validate(game.data).is_empty(),"initial support without plan valid")
 	game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	var r: Dictionary=game.run()
@@ -114,7 +114,7 @@ func _initialize() -> void:
 	var old: Dictionary=fixture().data;old.schema_version=5;old.game_version="0.7.0"
 	for field in DEMAND_FIELDS: old.run.erase(field)
 	var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-	expect(upgraded.schema_version==8 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
+	expect(upgraded.schema_version==9 and upgraded.run.demand_rules_version==1,"v5 becomes legacy demand")
 	var stripped: Dictionary=upgraded.run.duplicate(true)
 	for field in DEMAND_FIELDS:stripped.erase(field)
 	expect(stripped==old.run and ShopSaveService.validate(upgraded).is_empty(),"old game state preserved exactly")

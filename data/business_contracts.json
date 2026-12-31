@@ -1,0 +1,17 @@
+[
+  {
+    "id": "repeat_goods",
+    "name": "단품 판촉",
+    "goal": 2
+  },
+  {
+    "id": "supply_demo",
+    "name": "보급 시연",
+    "goal": 2
+  },
+  {
+    "id": "family_tour",
+    "name": "순회 상단",
+    "goal": 3
+  }
+]

@@ -19,6 +19,7 @@ func fixture(phase: String) -> ShopRunController:
 	game.choose_support(game.run().support_offers[0],game.run().action_seq)
 	if phase=="BUY": game.sell(game.run().sale_offers[0],game.run().action_seq)
 	elif phase=="DAY_START":
+		game.run().day=2;game.run().management=ShopManagement.state(2)
 		game.run().phase="DAY_START";game.run().visit_plan=[];game.run().visit_plan_day=0;game.run().support_offers=["perfect_bonus","discount","capacity"]
 	elif phase=="DAY_END":
 		game.run().phase="DAY_END"

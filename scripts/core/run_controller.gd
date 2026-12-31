@@ -11,6 +11,8 @@ var last_presentation: Dictionary = {}
 var last_closing_rows: Array=[]
 var persist_enabled: bool = true
 var new_game_error: String = ""
+var business_error: String = ""
+var business_candidate: bool = false
 
 func _init(use_persistence: bool = true) -> void:
 	ShopCatalog.initialize()
@@ -110,6 +112,7 @@ func _begin_day() -> void:
 	data.run.day_service_baseline = data.run.service_stats.duplicate(true)
 	data.run.day_baseline = data.run.stats.duplicate(true)
 	data.run.day_baseline.cash = data.run.cash
+	ShopBusiness.begin_day(data.run)
 	_enter_customer()
 
 func _enter_customer() -> void:
@@ -122,6 +125,7 @@ func _enter_customer() -> void:
 	data.run.phase = "SELL"
 
 func sell(id: String, seq: int) -> bool:
+	if ShopBusiness.enabled(run()) and not business_candidate: return _business_action("sale",id,seq,str(run().get("id","")))
 	if not _allowed(seq,["SELL"]) or not id in data.run.sale_offers or not data.run.inventory.has(id): return false
 	_random_restore()
 	var before: Dictionary = data.run.duplicate(true)
@@ -147,6 +151,9 @@ func sell(id: String, seq: int) -> bool:
 	if ShopNeeds.version(data.run)>=2:
 		data.run.last_sale.merge(ShopNeeds.context(before,customer()))
 		data.run.last_sale.reaction_id=ShopCustomerDialogue.outcome(quote)
+	var business_event: Dictionary=ShopBusiness.sale(data.run,id)
+	if ShopBusiness.enabled(data.run): data.run.last_sale.business_event=business_event
+	ShopFeaturedDisplay.release(data.run)
 	data.run.last_sale.effect_trace=ShopEffectEvidence.sale(before,data.run,id,quote,int(data.run.action_seq)+1)
 	last_feedback = {"text":"+%dG · %s" % [quote.total,ShopCustomerDialogue.reaction(customer(),quote)],"kind":"coin","customer":customer().icon,"item":id,"perfect":quote.perfect,"best":new_best,"events":feedback_events(before,data.run)}
 	data.run.phase = "BUY"
@@ -194,7 +201,7 @@ func reroll(seq: int) -> bool:
 	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
 	data.run.cash -= price; data.run.stats.rerolls += price; data.run[key] -= 1
-	if data.run.phase == "SELL": data.run.sale_offers = ShopOffers.sale(data.run,rng)
+	if data.run.phase == "SELL": data.run.sale_offers = ShopFeaturedDisplay.overlay(data.run,ShopOffers.sale(data.run,rng))
 	elif data.run.management.offer_mode=="ordered": data.run.buy_offers=ShopOffers.ordered(data.run,data.run.management.offer_family,rng)
 	else: data.run.buy_offers = ShopOffers.buy(data.run,rng)
 	last_feedback = {"text":"후보 재입고 −%dG" % price,"kind":"tap"}
@@ -239,6 +246,7 @@ func _end_customer() -> void:
 		data.run.cash += bonus; data.run.stats.bonuses += bonus
 		data.run.day_summary = {"cash":data.run.cash,"day_bonus":bonus,"change":int(data.run.cash)-int(data.run.day_baseline.cash)}
 		for key in data.run.stats: data.run.day_summary[key] = int(data.run.stats[key])-int(data.run.day_baseline.get(key,0))
+		if ShopBusiness.enabled(data.run): data.run.day_summary.business_stats=ShopBusiness.day_stats(data.run)
 		data.run.day_summary.service_stats = ShopManagement.day_stats(data.run)
 		data.run.day_summary.ledger = data.run.day_ledger.duplicate(true)
 		data.run.day_summary.build_snapshot=ShopSynergies.snapshot(data.run)
@@ -268,6 +276,7 @@ func next_day(seq: int) -> bool:
 	_commit(); return true
 
 func abandon(seq: int) -> bool:
+	if ShopBusiness.enabled(run()) and not business_candidate: return _business_action("abandon","",seq,str(run().get("id","")))
 	if data.run.is_empty() or int(data.run.action_seq) != seq or data.run.phase == "RESULT": return false
 	var before: Dictionary=data.run.duplicate(true)
 	_random_restore()
@@ -277,6 +286,7 @@ func abandon(seq: int) -> bool:
 		data.run.day_baseline = data.run.stats.duplicate(true)
 		data.run.day_baseline.cash = data.run.cash
 	data.run.support_offers=[]
+	ShopBusiness.abandon(data.run)
 	_finish(true)
 	_present("abandon",before,data.run)
 	_commit(); return true
@@ -285,6 +295,7 @@ func _finish(abandoned: bool) -> void:
 	ShopManagement.normal_mode(data.run)
 	data.run.phase = "RESULT"; data.run.abandoned = abandoned
 	data.run.result = {"build_snapshot":ShopSynergies.snapshot(data.run),"support_snapshot":ShopSupportRules.snapshot(data.run),"id":data.run.id,"cash":int(data.run.cash),"success":not abandoned and int(data.run.cash) >= int(ShopCatalog.balance.goal),"abandoned":abandoned,"stats":data.run.stats.duplicate(true),"inventory":data.run.inventory.duplicate(true),"day":int(data.run.day),"ledger":data.run.ledger.duplicate(true),"service_stats":data.run.service_stats.duplicate(true)}
+	if ShopBusiness.enabled(data.run): data.run.result.business_snapshot=ShopBusiness.snapshot(data.run)
 	var found: bool = false
 	for record in data.profile.records:
 		if record.id == data.run.id: found = true
@@ -329,3 +340,51 @@ func feedback_events(before: Dictionary, after: Dictionary) -> Array:
 func _present(action: String, before: Dictionary, transaction: Dictionary, details: Dictionary = {}) -> void:
 	if action in ["buy","skip"] and data.run.phase in ["DAY_END","RESULT"]: details["closing_rows"]=last_closing_rows.duplicate(true)
 	last_presentation = {"action":action,"before":before.duplicate(true),"transaction":transaction.duplicate(true),"after":data.run.duplicate(true),"details":details.duplicate(true),"seq":int(data.run.action_seq)+1,"run_id":data.run.id}
+
+
+func _business_action(action: String,id: String,seq: int,expected_id: String) -> bool:
+	business_error=""
+	if not _allowed(seq,["INITIAL_SUPPORT","DAY_START","SELL","BUY","DAY_END"] if action=="abandon" else ["SELL"]) or str(run().id)!=expected_id: return false
+	if not ShopBusiness.enabled(run()): return false
+	var candidate=ShopRunController.new(false)
+	candidate.data=data.duplicate(true);candidate.business_candidate=true
+	candidate._random_restore()
+	var before: Dictionary=candidate.run().duplicate(true)
+	match action:
+		"abandon":
+			if not candidate.abandon(seq): return false
+		"sale":
+			if not candidate.sell(id,seq): return false
+		"contract":
+			business_error=ShopBusiness.accept_error(run(),id)
+			if not business_error.is_empty(): return false
+			ShopBusiness.accept(candidate.run(),id)
+			candidate._present("contract",before,candidate.run(),{"cost":ShopBusiness.deposit(run().day)})
+			candidate._commit()
+		"decline":
+			if ShopBusiness.current(run()).get("status","")!="offered" or run().customer_index!=0: return false
+			ShopBusiness.skip(candidate.run());candidate._commit()
+		"display":
+			business_error=ShopFeaturedDisplay.error(run(),id)
+			if not business_error.is_empty(): return false
+			ShopFeaturedDisplay.apply(candidate.run(),id)
+			candidate._present("display",before,candidate.run(),{"item":id,"cost":ShopFeaturedDisplay.COST})
+			candidate._commit()
+		_: return false
+	var error: String=ShopSaveService.validate(candidate.data)
+	if not error.is_empty(): business_error="거래를 준비하지 못했어요: "+error;return false
+	if persist_enabled and not saver.save_data(candidate.data): business_error=saver.last_error;return false
+	# Publish only after persistence succeeds. Preserve live run references held by
+	# existing UI callbacks; no observer can see a half-applied candidate.
+	var live_run: Dictionary=data.run
+	live_run.clear();live_run.merge(candidate.run())
+	candidate.data.run=live_run;data=candidate.data;rng.state=int(run().rng_state)
+	last_feedback=candidate.last_feedback;last_presentation=candidate.last_presentation;last_closing_rows=candidate.last_closing_rows
+	changed.emit();return true
+
+func accept_contract(id: String,seq: int,expected_id: String) -> bool:
+	return _business_action("contract",id,seq,expected_id)
+func decline_contract(seq: int,expected_id: String) -> bool:
+	return _business_action("decline","",seq,expected_id)
+func feature_item(id: String,seq: int,expected_id: String) -> bool:
+	return _business_action("display",id,seq,expected_id)
