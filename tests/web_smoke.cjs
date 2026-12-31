@@ -12,7 +12,10 @@ const pageUrl=new URL(baseUrl);pageUrl.searchParams.set('ui_probe','1');
 let currentStage='launch',currentPage=null;
 const runtimeLog=[];
 const stage=name=>{currentStage=name;console.log('WEB_SMOKE_STAGE:',name)};
-const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},480000);
+// PATCH12 extends the fixed-state suite beyond eight minutes on hosted software
+// WebGL. Keep every assertion and per-operation timeout; allow ten minutes total,
+// still bounded below the public-check job's twelve-minute limit.
+const deadline=setTimeout(async()=>{console.error('WEB_SMOKE_TIMEOUT:',currentStage);try{await currentPage?.screenshot({path:'build/screenshots/timeout.png',timeout:5000})}catch{}server?.kill();process.exit(1)},600000);
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1});
