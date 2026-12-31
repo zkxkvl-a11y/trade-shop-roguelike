@@ -43,7 +43,7 @@ module.exports=async(browser,url,stage,setPage)=>{
  await page.evaluate(()=>window.failNewGameSave=false);
  stage('p10 restart commit and restore');await tap(b=>b.name==='ConfirmNewGame');
  const after=await saved();assert.notEqual(after.run.id,before.run.id);assert.equal(after.run.phase,'INITIAL_SUPPORT');
- assert.equal(after.schema_version,8);assert.equal(after.run.support_offers.length,3);assert.deepEqual(after.settings,before.settings);
+ assert.equal(after.schema_version,9);assert.equal(after.run.support_offers.length,3);assert.deepEqual(after.settings,before.settings);
  assert.equal(after.profile.best,before.profile.best);assert(after.profile.discovered.every(x=>before.profile.discovered.includes(x)));
  assert.equal(after.profile.records.filter(r=>r.id===before.run.id).length,1);assert(after.profile.records[0].abandoned);
  assert.equal((await ui()).selected,'');await page.screenshot({path:'build/screenshots/39-new-support.png'});

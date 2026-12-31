@@ -85,7 +85,7 @@ func _initialize() -> void:
   var old: Dictionary=legacy(game.data)
   var upgraded: Dictionary=ShopSaveService.decode(JSON.stringify(old))
   expect(ShopSaveService.validate(upgraded).is_empty(),"upgrade phase "+phase)
-  expect(upgraded.schema_version==8 and upgraded.game_version=="0.11.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
+  expect(upgraded.schema_version==9 and upgraded.game_version=="0.12.0" and upgraded.run.ledger.partial,"partial statistics mark "+phase)
   for key in ["cash","phase","day","customer_index","inventory","stacks","sale_offers","buy_offers","rng_state","action_seq","supports","schedule","stats"]:
    var actual=upgraded.run[key].duplicate(true) if key=="stats" else upgraded.run[key]
    if key=="stats":actual.erase("services")

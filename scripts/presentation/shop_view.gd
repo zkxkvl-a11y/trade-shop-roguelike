@@ -10,6 +10,10 @@ const BG = preload("res://assets/art/shop.png")
 const FONT = preload("res://assets/fonts/NotoSansKR.ttf")
 var regular_font: FontVariation
 var bold_font: FontVariation
+var selected_contract: String=""
+var selected_featured: String=""
+var business_scroll: int=0
+var feature_scroll: int=0
 var game: ShopRunController
 var feedback: ShopFeedback
 var transitions: ShopTransitionDirector
@@ -210,7 +214,7 @@ func _display_arrival(progress: float, time: float, swap_time: float) -> void:
 func _act(action: Callable) -> void:
 	if input_locked: return
 	input_locked=true;capturing_action=true
-	game.last_feedback={};game.last_presentation={}
+	game.last_feedback={};game.last_presentation={};game.business_error=""
 	feedback.clear()
 	var anchors: Dictionary=_anchors()
 	var ok: bool=action.call()
@@ -220,7 +224,7 @@ func _act(action: Callable) -> void:
 			_suppress_portrait()
 			return
 	_apply_changed();input_locked=false
-	if not ok: feedback.play("진행 상태를 다시 확인해 주세요.")
+	if not ok: feedback.play(game.business_error if not game.business_error.is_empty() else "진행 상태를 다시 확인해 주세요.")
 
 func _home() -> void:
 	ShopNavigationView.home(self)
@@ -238,6 +242,7 @@ func _reset_run_view() -> void:
 	inventory_family="";inventory_order=0;inventory_scroll=0;inventory_anchor={}
 	management_tab="inventory";management_scroll={"order":0,"clear":0,"synergy":0}
 	selected_order_family="";selected_clear="";show_store_effects=false
+	selected_contract="";selected_featured="";business_scroll=0;feature_scroll=0
 	main_scroll_position=0;support_scroll_position=0;rendered_key="";gesture_block_until=0
 	view_run_id=str(game.run().get("id",""))
 
@@ -262,7 +267,8 @@ func _trade_screen() -> void:
 	var title=_label(title_text,28,GOLD); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; phase_row.add_child(title)
 	var inventory=_button("보유 %d/%d" % [ShopRunState.total(run),ShopRunState.capacity(run)],_inventory,false,76)
 	inventory.name="InventoryAnchor";inventory.add_theme_font_size_override("font_size",26); inventory.custom_minimum_size.x=180; phase_row.add_child(inventory)
-	ShopSynergyView.shelf(self,content)
+	if ShopBusiness.enabled(run) and int(run.day)>1: ShopBusinessView.bar(self,content)
+	else: ShopSynergyView.shelf(self,content)
 	var chain: String=ShopSupportView.chain_status(run)
 	if not chain.is_empty(): content.add_child(_wrap(chain,26,GREEN))
 	var offers: Array=run.sale_offers if selling else run.buy_offers
@@ -360,6 +366,7 @@ func _day_summary() -> void:
 	box.add_child(_label("%d일차 영업 마감" % run.day,40,GOLD))
 	box.add_child(_wrap("오늘 현금 변화 %s%dG" % ["+" if run.day_summary.change>=0 else "",run.day_summary.change],32))
 	_stats(box,run.day_summary,run.day_summary.get("service_stats",ShopManagement.stats()))
+	ShopBusinessView.summary(self,box,run.day_summary.get("business_stats",{}))
 	_ledger(box,run.day_summary.get("ledger",ShopLedger.blank(true)))
 	box.add_child(_wrap("마감 보너스 %dG 포함" % run.day_summary.day_bonus,26,GREEN))
 	var next=_button("내일 영업 준비",func(): _act(func(): return game.next_day(int(run.action_seq))),true);next.set_meta("dock","bottom");content.add_child(next)
@@ -380,6 +387,7 @@ func _result_screen() -> void:
 	box.add_child(_wrap("중도 마감 · 재고 미정산" if result.get("abandoned",false) else "목표 달성 · 재고 미정산" if result.get("success",false) else "목표 미달 · 재고 미정산",28))
 	box.add_child(_label("최종 현금 %sG" % _money(result.cash),38,CREAM))
 	_stats(box,result.stats,result.get("service_stats",ShopManagement.stats()))
+	ShopBusinessView.record(self,box,result.get("business_snapshot",null))
 	_ledger(box,result.get("ledger",ShopLedger.blank(true)))
 	ShopSynergyView.summary(self,box)
 	var restart=_button("새 게임 시작",_new_game,true);restart.set_meta("dock","bottom");content.add_child(restart)
@@ -412,6 +420,7 @@ func _records() -> void:
 		var box=_panel(body)
 		box.add_child(_label("%s · %sG" % ["중도 마감" if record.get("abandoned",false) else "목표 달성" if record.get("success",false) else "영업 완료",_money(record.cash)],30,GOLD))
 		_stats(box,record.stats,record.get("service_stats",ShopManagement.stats()))
+		ShopBusinessView.record(self,box,record.get("business_snapshot",null))
 		_ledger(box,record.get("ledger",ShopLedger.blank(true)))
 		ShopSupportView.record(self,box,record.get("support_snapshot",null))
 		ShopSynergyView.record(self,box,record.get("build_snapshot",null))

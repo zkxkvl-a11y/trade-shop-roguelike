@@ -45,7 +45,7 @@ module.exports=async(browser,url,stage,setPage)=>{
  await page.screenshot({path:'build/screenshots/31-variant-selected.png'});
  await click(b=>b.text==='판매 확정',true,'build/screenshots/35-effect-link-sale.png');
  const receipt=await saved();assert.equal(receipt.run.cash-before.run.cash,1120);assert.equal(receipt.run.inventory.fire_arrow,undefined);
- assert.equal(receipt.schema_version,8);
+ assert.equal(receipt.schema_version,9);
  const trace=receipt.run.last_sale.effect_trace;
  assert.equal(trace.total,1120);assert.equal(trace.item,'fire_arrow');
  assert(trace.rows.some(r=>r.kind==='mult'&&r.amount===250&&r.sources.includes('training_bow')));
@@ -94,7 +94,7 @@ module.exports=async(browser,url,stage,setPage)=>{
  stage('p9 legacy schema6 BUY');
  const old6=JSON.parse(fs.readFileSync('build/legacy-v6-save.json','utf8'));
  await page.evaluate(data=>localStorage.setItem('hanmok_shop_v1',JSON.stringify(data)),old6);
- await page.reload();await ready();assert.equal((await saved()).schema_version,8);
+ await page.reload();await ready();assert.equal((await saved()).schema_version,9);
  assert.equal((await saved()).run.last_sale.effect_trace,null);
  await enter();await click(b=>b.name==='ReceiptDetails');live=await ui();
  assert(live.labels.some(x=>x.text.includes('효과 기록 없음')));
@@ -103,7 +103,7 @@ module.exports=async(browser,url,stage,setPage)=>{
  const old=JSON.parse(fs.readFileSync('build/legacy-v5-save.json','utf8'));
  await page.evaluate(data=>localStorage.setItem('hanmok_shop_v1',JSON.stringify(data)),old);
  await page.reload();await ready();const migrated=await saved();
- assert.equal(migrated.schema_version,8);assert.equal(migrated.run.demand_rules_version,1);
+ assert.equal(migrated.schema_version,9);assert.equal(migrated.run.demand_rules_version,1);
  for(const key of ['cash','inventory','stacks','sale_offers','buy_offers','rng_state','action_seq'])assert.deepEqual(migrated.run[key],old.run[key]);
  assert.deepEqual(migrated.run.last_sale,{...old.run.last_sale,effect_trace:null});
  await enter();assert((await ui()).labels.some(x=>x.name==='CustomerSpeech'&&x.text==='이것도 사냥에 쓰겠어.'));

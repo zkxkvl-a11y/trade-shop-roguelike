@@ -7,7 +7,7 @@ static func new_run(seed_value: int) -> Dictionary:
 	for id in ShopCatalog.balance.starting_items: inventory[id] = 1
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_value
-	return {
+	var run: Dictionary={
 		"id":str(Time.get_unix_time_from_system()) + "-" + str(seed_value),
 		"phase":"INITIAL_SUPPORT", "day":1, "customer_index":0,
 		"cash":int(ShopCatalog.balance.starting_cash), "inventory":inventory,
@@ -22,6 +22,9 @@ static func new_run(seed_value: int) -> Dictionary:
 		"ledger":ShopLedger.blank(), "day_ledger":ShopLedger.blank(),
 		"day_baseline":{}, "day_summary":{}, "last_sale":{}, "result":{}, "abandoned":false
 	}
+
+	ShopBusiness.install(run,seed_value,1)
+	return run
 
 static func capacity(run: Dictionary) -> int:
 	return int(ShopCatalog.balance.capacity) + (6 if "capacity" in run.supports else 0)

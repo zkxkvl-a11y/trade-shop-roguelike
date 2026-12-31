@@ -20,3 +20,5 @@
 - Never modify unrelated repositories. Never commit credentials or build outputs. Report build/deploy blockers precisely if unresolved.
 
 - Authorized PATCH 11: `docs/PATCH11_PLAN_KO.md`. Add three transaction-growth goods and three initial supports, schema 8 and item rules v3. Old v1/v2 runs retain the exact 36-item sampler order/RNG. Preserve all old coefficients and independent support/demand versions. Focused fixed-state checks and three isolated Web transactions cover sword sale, consumable sale and ledger purchase; no full playthrough.
+
+- Authorized PATCH 12: `docs/PATCH12_PLAN_KO.md` A–F. Add optional day 2/4 guild contracts (fifth-sale deadline, 120/200G escrow, 450/700G reward) and day 2–5 featured display (once/day, fixed 80G). Schema 9; existing runs business rules 0, new runs 1; item/support/demand versions unchanged. Separate business RNG and cash ledger. Clone/validate/save before publishing new decisions and sales. Preserve hidden customer tastes, original sampler consumption, three isolated Web sales, four viewports and no automated full playthrough.

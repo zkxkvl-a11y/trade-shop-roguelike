@@ -3,7 +3,7 @@ extends RefCounted
 
 # Immutable display snapshot. Never holds scene nodes or consumes the game's RNG.
 var value: Dictionary
-const TIMES = {"sale":[0.90,0.42],"perfect":[1.05,0.48],"big":[1.25,0.55],"buy":[0.95,0.45],"combo":[1.10,0.50],"skip":[0.45,0.22],"reroll":[0.32,0.16],"order":[0.70,0.32],"clear":[0.50,0.24],"support":[0.95,0.45],"closing":[1.30,0.60],"day":[0.60,0.28],"result":[1.70,0.80],"abandon":[0.60,0.28]}
+const TIMES = {"display":[0.40,0.20],"contract":[0.32,0.16],"sale":[0.90,0.42],"perfect":[1.05,0.48],"big":[1.25,0.55],"buy":[0.95,0.45],"combo":[1.10,0.50],"skip":[0.45,0.22],"reroll":[0.32,0.16],"order":[0.70,0.32],"clear":[0.50,0.24],"support":[0.95,0.45],"closing":[1.30,0.60],"day":[0.60,0.28],"result":[1.70,0.80],"abandon":[0.60,0.28]}
 
 func _init(source: Dictionary) -> void:
 	value=source.duplicate(true)
@@ -116,6 +116,8 @@ func heading() -> String:
 		"sale":
 			if value.tier=="big": return "한몫 거래!"
 			return "거래 성사"
+		"display": return "주력 진열 완료"
+		"contract": return "길드 의뢰 수락"
 		"buy": return "새 조합 완성!" if value.combos.any(func(row: Dictionary): return row.delta>0) else "귀한 상품 입고!" if int(ShopCatalog.item(d.item).rarity)>=2 else "상품 입고"
 		"skip": return "다음 손님을 맞아요"
 		"reroll": return "새 매물이 도착했어요"
@@ -147,5 +149,8 @@ func detail_lines(visit: bool = false) -> Array:
 		var names: Array=[]
 		for id in support.items: names.append(ShopCatalog.item(id).name)
 		result.push_front(" · ".join(names))
+	if value.action=="sale":
+		var business: Dictionary=value.transaction.last_sale.get("business_event",{})
+		if not business.is_empty(): result.push_front(ShopBusiness.event_text(business))
 	if result.size()>2: return [result[0],str(result[1])+" 외 %d개" % (result.size()-2)]
 	return result

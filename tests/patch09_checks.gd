@@ -72,7 +72,7 @@ func _initialize() -> void:
 	expect(event.value.evidence.is_read_only(),"presentation freezes evidence")
 	var old: Dictionary=game.data.duplicate(true);old.schema_version=6;old.game_version="0.8.0";old.run.last_sale.erase("effect_trace")
 	var migrated: Dictionary=ShopSaveService.decode(JSON.stringify(old))
-	expect(migrated.schema_version==8 and migrated.run.last_sale.effect_trace==null and ShopSaveService.validate(migrated).is_empty(),"schema6 BUY has honest null history")
+	expect(migrated.schema_version==9 and migrated.run.last_sale.effect_trace==null and ShopSaveService.validate(migrated).is_empty(),"schema6 BUY has honest null history")
 	for key in ["inventory","stacks","cash","rng_state","demand_rng_state","visit_plan","buy_offers","supports","item_rules_version","support_rules_version","demand_rules_version"]:
 		expect(old.run[key]==migrated.run[key],"migration preserves "+key)
 	var file=FileAccess.open("res://build/legacy-v6-save.json",FileAccess.WRITE);file.store_string(JSON.stringify(old));file.close()

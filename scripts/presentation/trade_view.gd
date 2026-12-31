@@ -30,6 +30,7 @@ static func item_row(v: Control,id: String,selling: bool,parent: Node,callback: 
 	var press: Callable=callback if callback.is_valid() else func(): v.selected=id; v.feedback.play(""); v._render()
 	var b: Button=v._button("",press,false,ShopUiStyle.CARD); b.name="Offer_"+id
 	parent.add_child(b)
+	if selling and ShopBusiness.enabled(run) and run.business_display.item==id: b.add_theme_stylebox_override("normal",v._style(Color("2f483a"),v.GREEN,2))
 	if v.selected==id:
 		b.add_theme_stylebox_override("normal",v._style(Color("3e5140"),v.GOLD,3));ShopUiStyle.reveal(b,v.game.data.settings)
 	var margin: MarginContainer=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +81,9 @@ static func selection(v: Control) -> void:
 			else:
 				var growing: Array=ShopPreview.sale_growth(run,id,v.game.customer())
 				lines.append("성장은 다음 판매부터 적용" if not new_growth.is_empty() else growing[0].text if not growing.is_empty() else ShopInsights.short_effect(run,id))
+			var business: Dictionary=ShopBusiness.preview(run,id)
+			if not business.is_empty():
+				lines[1]="의뢰 %d/%d%s" % [business.count,business.goal," · 보수 +%dG / 반환 +%dG" % [business.reward,business.refund] if business.status=="completed" else " · 기한 종료" if business.status=="failed" else " · 상세"]
 			if int(run.day)==5 and int(run.customer_index)==9:
 				if lines.size()>=3: lines[2]="마지막 판매 · 이후 판매 없음"
 				else: lines.append("마지막 판매 · 이후 판매 없음")
@@ -147,6 +151,8 @@ static func detail(v: Control,id: String,selling: bool,back: Callable = Callable
 		return
 	var receipt: Label=v._wrap("이번 거래 수령 %sG" % v._money(q.total),28,v.GOLD)
 	receipt.name="SelectedQuote";body.add_child(receipt)
+	var business: Dictionary=ShopBusiness.preview(v.game.run(),id)
+	if not business.is_empty(): body.add_child(v._wrap(ShopBusiness.event_text(business),26,v.GOLD))
 	if q.support_cash or q.reserved_cash: body.add_child(v._wrap("지원 +%dG · 포장 예약 +%dG 포함" % [q.support_cash,q.reserved_cash],26,v.MUTED))
 	if q.future: body.add_child(v._wrap("다음 판매 기본가에 +%dG 예약" % q.future))
 	if q.future_cash: body.add_child(v._wrap("다음 실제 판매에 고정 +%dG 예약 · 배율로 증폭하지 않아요." % q.future_cash))

@@ -9,7 +9,7 @@ var last_error: String = ""
 var recovery_notice: String = ""
 
 static func blank() -> Dictionary:
-	return {"schema_version":8,"game_version":"0.11.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
+	return {"schema_version":9,"game_version":"0.12.0","run":{},"profile":{"discovered":[],"records":[],"best":0},"settings":{"sound":true,"fast":false,"reduce_motion":false,"sell_hint_seen":false,"buy_hint_seen":false}}
 
 func _read(key: String) -> String:
 	if OS.has_feature("web"):
@@ -28,7 +28,7 @@ func load_data() -> Dictionary:
 	var parsed = decode(raw)
 	if validate(parsed).is_empty():
 		var original = normalize(JSON.parse_string(raw))
-		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5,6,7]: save_data(parsed)
+		if original is Dictionary and original.get("schema_version",0) in [1,2,3,4,5,6,7,8]: save_data(parsed)
 		return parsed
 	var backup = decode(_read(BACKUP))
 	if validate(backup).is_empty():
@@ -79,7 +79,7 @@ static func decode(raw: String) -> Variant:
 		parsed = migrate_v3(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==4 and _validate_v4(parsed).is_empty():
 		parsed=migrate_v4(parsed)
-	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6,7,8] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
+	if parsed is Dictionary and parsed.get("schema_version",0) in [5,6,7,8,9] and parsed.get("run") is Dictionary and not parsed.run.is_empty():
 		var goal=parsed.run.get("goal_item","")
 		if goal is String and not goal.is_empty() and not ShopCatalog.items.has(goal): parsed.run.goal_item=""
 	if parsed is Dictionary and parsed.get("schema_version",0)==5 and _validate_v5(parsed).is_empty():
@@ -88,6 +88,8 @@ static func decode(raw: String) -> Variant:
 		parsed=migrate_v6(parsed)
 	if parsed is Dictionary and parsed.get("schema_version",0)==7 and _validate_v7(parsed).is_empty():
 		parsed=migrate_v7(parsed)
+	if parsed is Dictionary and parsed.get("schema_version",0)==8 and _validate_v8(parsed).is_empty():
+		parsed=migrate_v8(parsed)
 	return parsed
 
 static func normalize(value: Variant) -> Variant:
@@ -427,8 +429,8 @@ static func valid_item_runtime(value: Variant, inventory: Dictionary, stacks: Di
 		if int(stacks.get(key,0))>=ShopItemGrowth.cap(key) and int(value[key].remainder)!=0: return false
 	return not inventory.has(ShopItemGrowth.LEDGER) or value.has(ShopItemGrowth.LEDGER)
 
-static func validate(data: Variant) -> String:
-	var error: String=_validate_v7(data,8)
+static func _validate_v8(data: Variant,schema: int = 8) -> String:
+	var error: String=_validate_v7(data,schema)
 	if not error.is_empty() or data.run.is_empty(): return error
 	var run: Dictionary=data.run
 	for id in run.stacks:
@@ -437,4 +439,28 @@ static func validate(data: Variant) -> String:
 	if run.day_summary.has("build_snapshot"):
 		var inventory=run.day_summary.get("build_inventory",run.inventory)
 		if not inventory is Dictionary or not valid_build_snapshot(run.day_summary.build_snapshot,inventory): return "일일 조합 기록"
+	return ""
+
+
+static func migrate_v8(old: Dictionary) -> Dictionary:
+	var data: Dictionary=old.duplicate(true)
+	data.schema_version=9;data.game_version="0.12.0"
+	if not data.run.is_empty(): ShopBusiness.install(data.run)
+	return data
+
+static func validate(data: Variant) -> String:
+	data=normalize(data)
+	var error: String=_validate_v8(data,9)
+	if not error.is_empty(): return error
+	for record in data.profile.records:
+		if record.has("business_snapshot"):
+			var issue: String=ShopBusiness.validate_snapshot(record.business_snapshot)
+			if not issue.is_empty(): return issue
+	if data.run.is_empty(): return ""
+	error=ShopBusiness.validate(data.run)
+	if not error.is_empty(): return error
+	error=ShopBusiness.validate_receipt(data.run)
+	if not error.is_empty(): return error
+	if data.run.day_summary.has("business_stats") and not ShopBusiness.numeric_stats(data.run.day_summary.business_stats): return "일일 영업 정산"
+	if data.run.phase=="RESULT" and ShopBusiness.enabled(data.run) and data.run.result.get("business_snapshot")!=ShopBusiness.snapshot(data.run): return "최종 영업 기록"
 	return ""

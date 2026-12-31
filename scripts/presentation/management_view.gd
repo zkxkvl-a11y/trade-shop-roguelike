@@ -2,6 +2,9 @@ class_name ShopManagementView
 extends RefCounted
 
 static func tabs(v: Control, body: VBoxContainer, active: String) -> void:
+	if ShopBusiness.enabled(v.game.run()):
+		body.add_child(v._button("길드 의뢰 · 영업 수첩",func(): ShopBusinessView.open(v),false,76))
+		body.add_child(v._button("주력 진열 · 하루 1회 80G",func(): ShopBusinessView.feature(v),false,76))
 	var row: HBoxContainer=HBoxContainer.new();v.modal_header.add_child(row)
 	for pair in [["inventory","보유"],["synergy","조합"],["order","발주"],["clear","정리"]]:
 		var target: String=pair[0]

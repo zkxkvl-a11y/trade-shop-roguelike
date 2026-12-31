@@ -17,6 +17,8 @@ static func open(v: Control) -> void:
 	var body: VBoxContainer=v._popup("직전 거래")
 	v.modal_scroll.name="ReceiptScroll"
 	body.add_child(v._wrap("%s · 실제 수령 %sG" % [ShopCatalog.item(last.id).name,v._money(int(last.total))],30,v.GOLD))
+	var business: Dictionary=last.get("business_event",{})
+	if not business.is_empty(): body.add_child(v._wrap(ShopBusiness.event_text(business),26,v.GOLD))
 	var trace: Variant=last.get("effect_trace",null)
 	if trace==null:
 		body.add_child(v._wrap("이 거래의 효과 기록 없음 · 업데이트 이전",26,v.MUTED));return
