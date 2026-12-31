@@ -164,6 +164,9 @@ func _initialize() -> void:
 			"stack_cap":bad.run.stacks.regulars_sword=13
 		expect(not ShopSaveService.validate(bad).is_empty(),"reject malformed runtime "+kind)
 	ShopRunState.remove_copy(r,"merchant_ledger");expect(r.item_runtime=={} and not r.stacks.has("merchant_ledger"),"last ledger clears runtime")
+	for id in ShopItemRules.NEW_ITEMS:
+		g=fixture({id:1});r=g.run();r.stacks[id]=ShopItemGrowth.cap(id)
+		expect("최대 성장" in ShopInsights.short_effect(r,id) and ShopBuildGoals.inspect(r,id).state=="최대 성장", "capped growth is not advertised as increasing "+id)
 	# Remaining approved boundaries, independently constructed rather than replayed.
 	for pair in [[0,1],[11,12],[12,12]]:
 		g=fixture({"regulars_sword":2,"apprentice_sword":1});r=g.run();r.stacks.regulars_sword=pair[0];r.sale_offers=["regulars_sword"];r.supports=["stock_bundle"]

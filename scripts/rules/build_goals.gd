@@ -38,6 +38,7 @@ static func inspect(run: Dictionary, id: String) -> Dictionary:
 	if ShopSupportRules.copy_growth(run,id)>0: lines.append("필사 장부 · 요청 일치 뒤 +%d중첩" % ShopSupportRules.copy_growth(run,id))
 	if lines.is_empty(): lines.append(ShopItemRules.description(run,id).split("\n")[0])
 	var state: String="먼저 확보" if not owned else "조건 모으기" if pending else "조합 가동 · 계속 강화"
+	if owned and id in ShopItemRules.NEW_ITEMS and int(run.stacks.get(id,0))>=ShopItemGrowth.cap(id): state="최대 성장"
 	var text: String=ShopCatalog.item(id).name+" · "+(lines[0] if owned else "먼저 상품 확보")
 	return {"id":id,"owned":owned,"done":owned and not pending,"state":state,"text":text,"lines":lines}
 

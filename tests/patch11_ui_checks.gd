@@ -32,6 +32,7 @@ func run_checks() -> void:
 			for card in scene.content.find_children("Offer_*","Button",true,false):
 				if scene.main_scroll.get_global_rect().encloses(card.get_global_rect()): count+=1
 			expect(count>=2,"two full cards "+kind+str(size)+" got "+str(count))
+			if kind=="sword": expect(text(summary).count("중첩 4→5")==1 and text(summary).contains("다음 판매부터"),"growth preview appears once")
 			if kind=="salvage": expect(text(summary).contains("회수 쇠뇌") and text(summary).contains("훈련활"),"separate growth and bow loss in selection")
 			if kind=="ledger": expect(text(summary).contains("장부 2→3") and text(summary).contains("250→82"),"selected actual ledger growth and remainder")
 			for label in summary.find_children("*","Label",true,false):

@@ -79,7 +79,7 @@ static func selection(v: Control) -> void:
 			elif quote.support_cash or quote.reserved_cash: lines.append("지원 +%dG · 포장 예약 +%dG 포함" % [quote.support_cash,quote.reserved_cash])
 			else:
 				var growing: Array=ShopPreview.sale_growth(run,id,v.game.customer())
-				lines.append(growing[0].text if not growing.is_empty() else ShopInsights.short_effect(run,id))
+				lines.append("성장은 다음 판매부터 적용" if not new_growth.is_empty() else growing[0].text if not growing.is_empty() else ShopInsights.short_effect(run,id))
 			if int(run.day)==5 and int(run.customer_index)==9:
 				if lines.size()>=3: lines[2]="마지막 판매 · 이후 판매 없음"
 				else: lines.append("마지막 판매 · 이후 판매 없음")

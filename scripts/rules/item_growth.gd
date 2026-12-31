@@ -46,6 +46,7 @@ static func lines(run: Dictionary, id: String) -> Array:
 		LEDGER:
 			result.append("최대 성장 · 추가 매입액 누적 없음" if n>=cap(id) else "매입 누적 %d/300G · 다음까지 %dG" % [remainder(run),STEP-remainder(run)])
 			result.append("할인 후 실제 상품값만 누적 · 처음 확보한 비용 제외")
+	if n>=cap(id) and id!=LEDGER: result[1]="최대 성장 · 추가 중첩 없음"
 	result.append("여러 개도 거래당 한 번 · 마지막 1개 제거 시 초기화")
 	return result
 

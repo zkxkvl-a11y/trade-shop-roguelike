@@ -17,6 +17,7 @@ static func metric_name(rule: Dictionary) -> String:
 static func short_effect(run: Dictionary,id: String) -> String:
 	if id in ShopItemRules.NEW_ITEMS:
 		var n: int=int(run.stacks.get(id,0))
+		if n>=ShopItemGrowth.cap(id): return "최대 성장 · %d/%d중첩" % [n,ShopItemGrowth.cap(id)]
 		var trigger: String={"regulars_sword":"검 판매 뒤 +1","salvage_crossbow":"소모품 판매 뒤 +1","merchant_ledger":"매입 300G마다 +1"}[id]
 		return "%s · %d/%d중첩" % [trigger,n,ShopItemGrowth.cap(id)]
 	var lines: Array=ShopSynergies.lines(run,id)
