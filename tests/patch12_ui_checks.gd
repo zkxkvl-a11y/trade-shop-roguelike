@@ -47,6 +47,9 @@ func run_checks() -> void:
 			var confirm: Control=scene.modal.find_child("ConfirmFeatured",true,false)
 			expect(Rect2(Vector2.ZERO,Vector2(size)).encloses(confirm.get_global_rect()),"display confirm reachable")
 			scene.modal_scroll.scroll_vertical=99999;await settle();expect(scene.modal_scroll.scroll_vertical>0,"inventory selector scrolls")
+			var feature_position: int=scene.modal_scroll.scroll_vertical
+			scene._close_modal();ShopBusinessView.feature(scene);await settle()
+			expect(scene.modal_scroll.scroll_vertical==feature_position,"featured list reopens at same position")
 			scene._close_modal();await settle()
 			expect(scene.game.data==before,"inspection preserves state/RNG")
 	scene.feedback.clear();scene.queue_free();scene=null;await process_frame

@@ -324,6 +324,8 @@ func _popup(title: String, on_close: Callable = Callable(), preferred_height: fl
 func _close_modal(remember: bool=true) -> void:
 	if remember and is_instance_valid(modal_scroll):
 		match str(modal_scroll.name):
+			"BusinessScroll": business_scroll=modal_scroll.scroll_vertical
+			"FeaturedScroll": feature_scroll=modal_scroll.scroll_vertical
 			"InventoryScroll": inventory_scroll=modal_scroll.scroll_vertical;inventory_anchor=modal_scroll.bookmark()
 			"SynergyScroll": management_scroll.synergy=modal_scroll.scroll_vertical
 			"ManagementScroll": management_scroll[management_tab]=modal_scroll.scroll_vertical
